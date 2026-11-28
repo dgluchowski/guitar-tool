@@ -36,6 +36,25 @@ describe('notesForChord', () => {
     expect(chromas(set.pitches.map((p) => p.pc))).toEqual(chromas(['G', 'B', 'D', 'F']));
     expect(set.pitches.map((p) => p.degree)).toEqual(['1', '3', '5', 'b7']);
   });
+
+  it('reads the extended catalog qualities, including aliases tonal spells differently', () => {
+    const cases: [string, string[]][] = [
+      ['Cmmaj7', ['C', 'Eb', 'G', 'B']],
+      ['Cm11', ['C', 'Eb', 'G', 'Bb', 'D', 'F']],
+      ['Cm(add9)', ['C', 'Eb', 'G', 'D']],
+      ['C6/9', ['C', 'E', 'G', 'A', 'D']],
+      ['Cmaj7#11', ['C', 'E', 'G', 'B', 'F#']],
+      ['Cquartal', ['C', 'F', 'Bb', 'Eb']],
+    ];
+    for (const [symbol, notes] of cases) {
+      const set = notesForChord(symbol);
+      expect(chromas(set.pitches.map((p) => p.pc)), symbol).toEqual(chromas(notes));
+      expect(set.root, symbol).toBe('C');
+      expect(set.name, symbol).toBe(symbol);
+      if (symbol === 'Cquartal') expect(set.pitches.map((p) => p.degree)).toEqual(['1', '4', 'b7', 'b3']);
+      expect(findChordShapes(symbol, STANDARD, { maxFrets: 15, limit: 8 }).length, symbol).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe('notesForScale', () => {

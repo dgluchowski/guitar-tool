@@ -4,6 +4,9 @@ on:
   # Run on every push to the default branch.
   push:
     branches: [main]
+  # Check pull requests without publishing them.
+  pull_request:
+    branches: [main]
   # Allow manual runs from the Actions tab.
   workflow_dispatch:
 
@@ -14,8 +17,9 @@ permissions:
   id-token: write
 
 # Allow one concurrent deployment; cancel in-progress runs on new pushes.
+# Pull requests use their own group so a check does not cancel a Pages deploy.
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'pages' }}
   cancel-in-progress: true
 
 jobs:
@@ -34,6 +38,7 @@ jobs:
       # Turns Pages on (with the GitHub Actions source) the first time, so a
       # manual Settings → Pages toggle isn't required.
       - name: Setup Pages
+        if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
         with:
           enablement: true
@@ -44,15 +49,20 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Run lint
+        run: npm run lint
+
       - name: Build
         run: npm run build
 
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:

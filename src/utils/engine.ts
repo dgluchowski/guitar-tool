@@ -53,12 +53,57 @@ function buildPitches(notes: string[], intervals: string[]): PitchInfo[] {
   });
 }
 
+/**
+ * Catalog suffixes tonal does not parse, and the symbol it does.
+ * The catalog spelling stays on the chord so a shared link keeps `q` intact.
+ */
+const CHORD_SUFFIX_ALIASES: Record<string, string> = {
+  mmaj7: 'mM7',
+  'm(add9)': 'madd9',
+};
+
+interface ParsedChord {
+  notes: string[];
+  intervals: string[];
+  tonic: string;
+  symbol: string;
+}
+
+function parseChordSymbol(symbol: string): ParsedChord | null {
+  const read = (name: string) => {
+    const chord = Chord.get(name);
+    if (chord.empty || chord.notes.length === 0) return null;
+    return chord;
+  };
+  const direct = read(symbol);
+  if (direct) return presentChord(direct, direct.symbol || symbol);
+  const parts = symbol.match(/^([A-G](?:#{1,2}|b{1,2})?)(.*)$/);
+  if (!parts) return null;
+  const alias = CHORD_SUFFIX_ALIASES[parts[2]];
+  if (!alias) return null;
+  const aliased = read(`${parts[1]}${alias}`);
+  if (!aliased) return null;
+  return presentChord(aliased, symbol);
+}
+
+/** Keep the catalog symbol. A quartal's octave-displaced third reads as b3, not b10. */
+function presentChord(
+  chord: { notes: string[]; intervals: string[]; tonic: string | null },
+  symbol: string,
+): ParsedChord {
+  const quartal = symbol.toLowerCase().endsWith('quartal');
+  return {
+    notes: chord.notes,
+    intervals: quartal ? chord.intervals.map((interval) => (interval === '10m' ? '3m' : interval)) : chord.intervals,
+    tonic: chord.tonic || chord.notes[0],
+    symbol,
+  };
+}
+
 /** Pitch classes of a chord symbol (e.g. "Cmaj7", "Em", "G7"), tagged with degrees. */
 export function notesForChord(chordSymbol: string): NoteSet {
-  const chord = Chord.get(chordSymbol);
-  if (chord.empty || chord.notes.length === 0) {
-    return { root: '', name: chordSymbol, pitches: [] };
-  }
+  const chord = parseChordSymbol(chordSymbol);
+  if (!chord) return { root: '', name: chordSymbol, pitches: [] };
   const root = chord.tonic || chord.notes[0];
   return {
     root: Note.pitchClass(root) || root,
@@ -271,8 +316,8 @@ function labelForBaseFret(baseFret: number, maxFrets: number): string {
  *   essential. Triad and shell filters relax this further.
  */
 function chordToneInfo(chordSymbol: string): ChordToneInfo | null {
-  const chord = Chord.get(chordSymbol);
-  if (chord.empty || chord.notes.length === 0) return null;
+  const chord = parseChordSymbol(chordSymbol);
+  if (!chord) return null;
 
   const pitches = buildPitches(chord.notes, chord.intervals);
   const chromaToInfo = new Map<number, PitchInfo>();

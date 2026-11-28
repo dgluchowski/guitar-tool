@@ -85,8 +85,14 @@ export function parseRomanNumeral(token: string): ParsedNumeral | null {
  * A bare `7` follows the numeral's case (I7 dominant, i7 minor).
  */
 const NUMERAL_SUFFIXES: { pattern: string; suffix: string }[] = [
+  { pattern: 'maj7#11', suffix: 'maj7#11' },
+  { pattern: 'mmaj7', suffix: 'mmaj7' },
+  { pattern: 'm(add9)', suffix: 'm(add9)' },
+  { pattern: 'quartal', suffix: 'quartal' },
+  { pattern: '6/9', suffix: '6/9' },
   { pattern: 'maj9', suffix: 'maj9' },
   { pattern: 'maj7', suffix: 'maj7' },
+  { pattern: 'm11', suffix: 'm11' },
   { pattern: 'm7b5', suffix: 'm7b5' },
   { pattern: '7sus4', suffix: '7sus4' },
   { pattern: '7#9', suffix: '7#9' },

@@ -12,8 +12,8 @@ declare const self: ServiceWorkerGlobalScope & {
 }
 
 // Activate the updated worker as soon as it finishes installing so it can
-// drop precached files from the previous build. The open page reloads once
-// from main.tsx when this worker takes control.
+// drop precached files from the previous build. The open page offers a reload
+// from the update banner when this worker takes control.
 self.skipWaiting()
 clientsClaim()
 

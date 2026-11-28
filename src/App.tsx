@@ -1,6 +1,7 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import TuningSelector from './components/TuningSelector';
 import { canonicalRoot, splitChordSymbol } from './utils/catalog';
+import { stopAll } from './utils/audio';
 import { readStorage, writeStorage } from './utils/storage';
 
 // Lazy-load tab views so each is a separate chunk and the initial load stays small.
@@ -39,14 +40,52 @@ export default function App() {
   // null means "no explicit choice yet" — follow the system, and only persist after a toggle.
   const [themeChoice, setThemeChoice] = useState<ThemeChoice>(readStoredTheme);
   const [systemDark, setSystemDark] = useState(systemPrefersDark);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [manualLink, setManualLink] = useState<string | null>(null);
+  const [updateReady, setUpdateReady] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const manualLinkRef = useRef<HTMLInputElement | null>(null);
   const dark = themeChoice === null ? systemDark : themeChoice === 'dark';
 
   const update = (patch: Partial<AppState>) => setState((s) => ({ ...s, ...patch }));
 
   // Keep the URL hash in sync with state (shareable links).
+  // replaceState does not fire hashchange, so this does not loop with the listener below.
   useEffect(() => {
     window.history.replaceState(null, '', '#' + encodeState(state));
   }, [state]);
+
+  // A pasted hash updates only the keys it actually contains. Omitted keys stay.
+  useEffect(() => {
+    const onHashChange = () => {
+      const incoming = window.location.hash.replace(/^#/, '');
+      setState((current) => {
+        if (incoming === encodeState(current)) return current;
+        const next = { ...current, ...decodeState(window.location.hash) };
+        return encodeState(next) === encodeState(current) ? current : next;
+      });
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    stopAll();
+  }, [state.view]);
+
+  useEffect(() => {
+    const onUpdate = () => setUpdateReady(true);
+    window.addEventListener('gt-sw-update', onUpdate);
+    return () => window.removeEventListener('gt-sw-update', onUpdate);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -60,6 +99,29 @@ export default function App() {
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? THEME_COLOR.dark : THEME_COLOR.light);
   }, [dark]);
+
+  const copyLink = async () => {
+    const href = window.location.href;
+    setCopying(true);
+    setManualLink(null);
+    const copied = await writeClipboard(href);
+    setCopying(false);
+    if (!copied) {
+      setLinkCopied(false);
+      setManualLink(href);
+      return;
+    }
+    setManualLink(null);
+    setLinkCopied(true);
+    if (copyTimer.current) clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => setLinkCopied(false), 1600);
+  };
+
+  useEffect(() => {
+    if (!manualLink) return;
+    manualLinkRef.current?.focus();
+    manualLinkRef.current?.select();
+  }, [manualLink]);
 
   const toggleTheme = () => {
     const next = dark ? 'light' : 'dark';
@@ -75,6 +137,17 @@ export default function App() {
   return (
     <div className="app-bg">
       <div className="app-shell">
+        {updateReady && (
+          <div className="update-banner" role="status">
+            <span>Update available — Reload</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => setUpdateReady(false)}>
+              Dismiss
+            </button>
+          </div>
+        )}
         <header className="app-header">
           <div className="brand">
             <img src="app-icon.svg" alt="" className="brand-mark" />
@@ -117,6 +190,20 @@ export default function App() {
             >
               {dark ? '🌙 Dark' : '☀️ Light'}
             </button>
+            {manualLink ? (
+              <input
+                ref={manualLinkRef}
+                className="control link-fallback"
+                readOnly
+                value={manualLink}
+                aria-label="Page link"
+                onFocus={(e) => e.currentTarget.select()}
+              />
+            ) : (
+              <button type="button" className="btn" onClick={() => void copyLink()} aria-live="polite">
+                {copying ? 'Copying…' : linkCopied ? 'Copied!' : 'Copy link'}
+              </button>
+            )}
           </div>
         </header>
 
@@ -223,4 +310,48 @@ export default function App() {
       </div>
     </div>
   );
+}
+
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      // A permission prompt that never settles must not leave the button stuck.
+      const wrote = await Promise.race([
+        navigator.clipboard.writeText(text).then(
+          () => true,
+          () => false,
+        ),
+        new Promise<boolean>((resolve) => {
+          window.setTimeout(() => resolve(false), 700);
+        }),
+      ]);
+      if (wrote) return true;
+    }
+  } catch {
+    // A blocked async clipboard can still copy from a focused selection.
+  }
+  return copyWithSelection(text);
+}
+
+function copyWithSelection(text: string): boolean {
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '0';
+    area.style.left = '0';
+    area.style.width = '1px';
+    area.style.height = '1px';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    area.setSelectionRange(0, text.length);
+    const copied = document.execCommand('copy');
+    document.body.removeChild(area);
+    return copied;
+  } catch {
+    return false;
+  }
 }
