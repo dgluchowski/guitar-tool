@@ -50,6 +50,7 @@ export function Genres({
         leftHanded={leftHanded}
         numFrets={numFrets}
         onUseTuning={onUseTuning}
+        onOpenLesson={setLessonId}
         onBack={() => setLessonId(null)}
       />
     );
@@ -231,10 +232,14 @@ interface LessonProps {
   leftHanded: boolean;
   numFrets: number;
   onUseTuning: (strings: string[], name: string) => void;
+  onOpenLesson: (id: string) => void;
   onBack: () => void;
 }
 
-function LessonView({ genre, lesson, tuning, leftHanded, numFrets, onUseTuning, onBack }: LessonProps) {
+function LessonView({ genre, lesson, tuning, leftHanded, numFrets, onUseTuning, onOpenLesson, onBack }: LessonProps) {
+  const index = genre.lessons.findIndex((item) => item.id === lesson.id);
+  const previous = index > 0 ? genre.lessons[index - 1] : undefined;
+  const next = index >= 0 && index < genre.lessons.length - 1 ? genre.lessons[index + 1] : undefined;
   return (
     <div className="stack">
       <button type="button" onClick={onBack} className="link">
@@ -261,6 +266,15 @@ function LessonView({ genre, lesson, tuning, leftHanded, numFrets, onUseTuning, 
         numFrets={numFrets}
         onUseTuning={onUseTuning}
       />
+
+      <div className="toolbar">
+        <button type="button" className="btn" disabled={!previous} onClick={() => previous && onOpenLesson(previous.id)}>
+          ← Previous lesson
+        </button>
+        <button type="button" className="btn" disabled={!next} onClick={() => next && onOpenLesson(next.id)}>
+          Next lesson →
+        </button>
+      </div>
     </div>
   );
 }
@@ -342,6 +356,8 @@ function ProgressionLesson({
           numerals={content.numerals}
           keyTonic={content.keyTonic}
           keyMode={content.keyMode}
+          tuning={tuning}
+          numFrets={numFrets}
           onSelectChord={setSelectedChord}
         />
       </div>

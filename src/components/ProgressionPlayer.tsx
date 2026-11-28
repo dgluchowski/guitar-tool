@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { resolveProgression, type KeyMode } from '../utils/keys';
-import { notesForChord, voicePitchClasses } from '../utils/engine';
+import { notesForChord, selectProgressionVoicings, voicePitchClasses } from '../utils/engine';
+import { noteAtFret } from '../utils/notes';
 import { playProgression, stopAll } from '../utils/audio';
 
 interface Props {
@@ -10,6 +11,9 @@ interface Props {
   /** Called when the user clicks a chord chip (or playback advances). */
   onSelectChord?: (symbol: string) => void;
   beatsPerChord?: number;
+  /** When set, playback uses a fretted shape in the open zone instead of a pitch-class stack. */
+  tuning?: string[];
+  numFrets?: number;
 }
 
 /**
@@ -23,6 +27,8 @@ export function ProgressionPlayer({
   keyMode,
   onSelectChord,
   beatsPerChord = 4,
+  tuning,
+  numFrets = 15,
 }: Props) {
   const [bpm, setBpm] = useState(90);
   const [playingIndex, setPlayingIndex] = useState(-1);
@@ -33,7 +39,12 @@ export function ProgressionPlayer({
     [numerals, keyTonic, keyMode],
   );
 
-  const progressionKey = `${keyTonic}|${keyMode}|${numerals.join('\u0001')}`;
+  const shapes = useMemo(
+    () => (tuning && tuning.length >= 2 ? selectProgressionVoicings(chords, tuning, numFrets, 'open') : null),
+    [chords, numFrets, tuning],
+  );
+
+  const progressionKey = `${keyTonic}|${keyMode}|${numerals.join('\u0001')}|${tuning?.join(',') ?? ''}|${numFrets}`;
   const [trackedKey, setTrackedKey] = useState(progressionKey);
   if (trackedKey !== progressionKey) {
     setTrackedKey(progressionKey);
@@ -45,7 +56,15 @@ export function ProgressionPlayer({
   useEffect(() => () => stopAll(), [progressionKey]);
 
   const play = async () => {
-    const steps = chords.map((c) => {
+    const steps = chords.map((c, i) => {
+      const shape = shapes?.[i];
+      if (shape && tuning) {
+        const notes = shape.positions
+          .slice()
+          .sort((a, b) => a.string - b.string)
+          .map((p) => noteAtFret(tuning[p.string], p.fret));
+        return { notes };
+      }
       const set = notesForChord(c);
       return { notes: set.pitches.length ? voicePitchClasses(set.pitches.map((p) => p.pc)) : [] };
     });
