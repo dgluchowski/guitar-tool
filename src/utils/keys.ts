@@ -1,4 +1,5 @@
 import { Scale, Note } from 'tonal';
+import { prefersFlatKey, spellPitchClass } from './notes';
 
 export type KeyMode = 'major' | 'minor';
 
@@ -16,20 +17,41 @@ const ROMAN_TO_DEGREE: Record<string, number> = {
   vii: 7,
 };
 
+const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
-/** Shift a pitch class by a number of semitones, spelled with flats. */
+/**
+ * Shift a pitch class by semitones.
+ * Upward alterations (#IV, #iv) use sharps; downward ones (bVII, bIII) use flats.
+ */
 function shift(pc: string, semitones: number): string {
   const c = Note.chroma(pc);
   if (c == null) return pc;
-  return FLAT_NAMES[(c + semitones + 1200) % 12];
+  const names = semitones < 0 ? FLAT_NAMES : SHARP_NAMES;
+  return names[(c + semitones + 1200) % 12];
 }
 
-/** Degree roots (pitch classes) of a key, e.g. C major -> [C,D,E,F,G,A,B]. */
+function hasDoubleAccidental(notes: string[]): boolean {
+  return notes.some((n) => n.includes('##') || n.includes('bb'));
+}
+
+/**
+ * Degree roots (pitch classes) of a key, e.g. C major -> [C,D,E,F,G,A,B].
+ * A#, D#, and G# major produce double-sharps, so those tonics are respelled
+ * (Bb, Eb, Ab) before the scale is built. C# major is already a clean sharp
+ * key (C# D# E# F# G# A# B#) and is left alone.
+ */
 function degreeRoots(tonic: string, mode: KeyMode): string[] {
   const scaleName = mode === 'major' ? 'major' : 'aeolian';
-  const scale = Scale.get(`${tonic} ${scaleName}`);
-  return scale.notes.map((n) => Note.pitchClass(n));
+  const written = Scale.get(`${tonic} ${scaleName}`);
+  if (!hasDoubleAccidental(written.notes)) {
+    return written.notes.map((n) => Note.pitchClass(n));
+  }
+  const spelledTonic = spellPitchClass(tonic, prefersFlatKey(tonic));
+  if (spelledTonic === tonic) return written.notes.map((n) => Note.pitchClass(n));
+  const respelled = Scale.get(`${spelledTonic} ${scaleName}`);
+  const notes = hasDoubleAccidental(respelled.notes) ? written.notes : respelled.notes;
+  return notes.map((n) => Note.pitchClass(n));
 }
 
 interface ParsedNumeral {

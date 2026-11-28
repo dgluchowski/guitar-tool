@@ -77,6 +77,99 @@ describe('resolveNumeral', () => {
   });
 });
 
+describe('sharp keys and sharp numerals', () => {
+  it('respells A#, D#, and G# major so the diatonic chords have no double-sharps', () => {
+    expect(diatonicChords('A#', 'major').map((c) => c.symbol)).toEqual([
+      'Bb',
+      'Cm',
+      'Dm',
+      'Eb',
+      'F',
+      'Gm',
+      'Adim',
+    ]);
+    expect(diatonicChords('D#', 'major').map((c) => c.symbol)).toEqual([
+      'Eb',
+      'Fm',
+      'Gm',
+      'Ab',
+      'Bb',
+      'Cm',
+      'Ddim',
+    ]);
+    expect(diatonicChords('G#', 'major').map((c) => c.symbol)).toEqual([
+      'Ab',
+      'Bbm',
+      'Cm',
+      'Db',
+      'Eb',
+      'Fm',
+      'Gdim',
+    ]);
+    expect(resolveProgression(['I', 'V', 'vi', 'IV'], 'A#', 'major')).toEqual(['Bb', 'F', 'Gm', 'Eb']);
+    expect(resolveProgression(['I', 'IV', 'V'], 'D#', 'major')).toEqual(['Eb', 'Ab', 'Bb']);
+    expect(resolveProgression(['i', 'iv', 'v'], 'G#', 'minor')).toEqual(['G#m', 'C#m', 'D#m']);
+  });
+
+  it('keeps C# major in sharp spelling, including E# and B#', () => {
+    const symbols = diatonicChords('C#', 'major').map((c) => c.symbol);
+    expect(symbols).toEqual(['C#', 'D#m', 'E#m', 'F#', 'G#', 'A#m', 'B#dim']);
+    expect(symbols.join(' ')).not.toContain('Db');
+    expect(diatonicChords('C#', 'minor').map((c) => c.symbol)).toEqual([
+      'C#m',
+      'D#dim',
+      'E',
+      'F#m',
+      'G#m',
+      'A',
+      'B',
+    ]);
+    expect(resolveProgression(['I', 'V', 'vi', 'IV'], 'C#', 'major')).toEqual(['C#', 'G#', 'A#m', 'F#']);
+    expect(resolveProgression(['i', 'iv', 'VII'], 'C#', 'minor')).toEqual(['C#m', 'F#m', 'B']);
+  });
+
+  it('keeps A#, D#, and G# minor in sharp spelling', () => {
+    expect(diatonicChords('A#', 'minor').map((c) => c.symbol)).toEqual([
+      'A#m',
+      'B#dim',
+      'C#',
+      'D#m',
+      'E#m',
+      'F#',
+      'G#',
+    ]);
+    expect(diatonicChords('D#', 'minor').map((c) => c.symbol)).toEqual([
+      'D#m',
+      'E#dim',
+      'F#',
+      'G#m',
+      'A#m',
+      'B',
+      'C#',
+    ]);
+    expect(diatonicChords('G#', 'minor').map((c) => c.symbol)).toEqual([
+      'G#m',
+      'A#dim',
+      'B',
+      'C#m',
+      'D#m',
+      'E',
+      'F#',
+    ]);
+    expect(resolveProgression(['i', 'VI', 'VII'], 'A#', 'minor')).toEqual(['A#m', 'F#', 'G#']);
+    expect(resolveProgression(['i', 'iv', 'v'], 'D#', 'minor')).toEqual(['D#m', 'G#m', 'A#m']);
+  });
+
+  it('spells raised numerals with sharps and lowered numerals with flats', () => {
+    expect(resolveNumeral('#IV', 'C', 'major')).toBe('F#');
+    expect(resolveNumeral('#iv', 'C', 'major')).toBe('F#m');
+    expect(resolveNumeral('#I', 'C', 'major')).toBe('C#');
+    expect(resolveNumeral('#V', 'C', 'major')).toBe('G#');
+    expect(resolveNumeral('bVII', 'C', 'major')).toBe('Bb');
+    expect(resolveNumeral('bV', 'C', 'major')).toBe('Gb');
+  });
+});
+
 describe('resolveProgression', () => {
   it('I-V-vi-IV in C = C G Am F', () => {
     expect(resolveProgression(['I', 'V', 'vi', 'IV'], 'C', 'major')).toEqual(['C', 'G', 'Am', 'F']);

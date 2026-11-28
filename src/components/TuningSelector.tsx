@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Note } from 'tonal';
+import { canonicalRoot } from '../utils/catalog';
 import { findTuningPreset, standardTuningForCount, STRING_COUNTS, TUNINGS } from '../utils/notes';
-import { parseTuningText, tuningToText } from '../utils/tuningIO';
+import { MAX_TUNING_STRINGS, parseTuningText, tuningToText } from '../utils/tuningIO';
 
 const PITCH_CLASSES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
@@ -53,9 +54,11 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
   };
 
   const setStringOctave = (i: number, oct: number) => {
+    if (!Number.isFinite(oct)) return;
+    const clamped = Math.min(7, Math.max(0, Math.trunc(oct)));
     const pc = Note.pitchClass(tuning[i]);
     const next = [...tuning];
-    next[i] = `${pc}${oct}`;
+    next[i] = `${pc}${clamped}`;
     onChange(next);
   };
 
@@ -65,8 +68,14 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
     if (midi == null) return note;
     return Note.fromMidi(Math.min(127, Math.max(0, midi + direction * 5)));
   };
-  const addLowString = () => onChange([fourthFrom(tuning[0], -1), ...tuning]);
-  const addHighString = () => onChange([...tuning, fourthFrom(tuning[tuning.length - 1], 1)]);
+  const addLowString = () => {
+    if (tuning.length >= MAX_TUNING_STRINGS) return;
+    onChange([fourthFrom(tuning[0], -1), ...tuning]);
+  };
+  const addHighString = () => {
+    if (tuning.length >= MAX_TUNING_STRINGS) return;
+    onChange([...tuning, fourthFrom(tuning[tuning.length - 1], 1)]);
+  };
   const removeAt = (index: number) => {
     if (tuning.length <= 2) return;
     onChange(tuning.filter((_, i) => i !== index));
@@ -89,7 +98,7 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
   const importTuning = () => {
     const parsed = parseTuningText(importText);
     if (!parsed) {
-      setIoError('Enter at least two notes with octaves, e.g. "D2 G2 C3 F3 A3 D4".');
+      setIoError('Enter 2–12 notes with octaves, e.g. "D2 G2 C3 F3 A3 D4".');
       return;
     }
     setIoError('');
@@ -212,7 +221,7 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
                   {i + 1}
                 </span>
                 <select
-                  value={Note.pitchClass(open)}
+                  value={canonicalRoot(open) ?? 'C'}
                   onChange={(e) => setStringPitch(i, e.target.value)}
                   className="control"
                   aria-label={`String ${i + 1} pitch`}
@@ -246,10 +255,20 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
             ))}
           </div>
           <div className="toolbar">
-            <button type="button" onClick={addLowString} className="btn btn-sm">
+            <button
+              type="button"
+              onClick={addLowString}
+              disabled={tuning.length >= MAX_TUNING_STRINGS}
+              className="btn btn-sm"
+            >
               + Low string
             </button>
-            <button type="button" onClick={addHighString} className="btn btn-sm">
+            <button
+              type="button"
+              onClick={addHighString}
+              disabled={tuning.length >= MAX_TUNING_STRINGS}
+              className="btn btn-sm"
+            >
               + High string
             </button>
             <button type="button" onClick={() => removeAt(0)} disabled={tuning.length <= 2} className="btn btn-sm">

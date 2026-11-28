@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import TuningSelector from './components/TuningSelector';
 import { canonicalRoot, splitChordSymbol } from './utils/catalog';
+import { readStorage, writeStorage } from './utils/storage';
 
 // Lazy-load tab views so each is a separate chunk and the initial load stays small.
 const Explore = lazy(() => import('./components/Explore'));
@@ -23,13 +24,9 @@ const THEME_COLOR = { dark: '#121110', light: '#f4f1eb' };
 type ThemeChoice = 'light' | 'dark' | null;
 
 function readStoredTheme(): ThemeChoice {
-  try {
-    const saved = localStorage.getItem('gt-dark');
-    if (saved === '1') return 'dark';
-    if (saved === '0') return 'light';
-  } catch {
-    // Private mode can block storage; fall through to the system preference.
-  }
+  const saved = readStorage('gt-dark');
+  if (saved === '1') return 'dark';
+  if (saved === '0') return 'light';
   return null;
 }
 
@@ -67,11 +64,7 @@ export default function App() {
   const toggleTheme = () => {
     const next = dark ? 'light' : 'dark';
     setThemeChoice(next);
-    try {
-      localStorage.setItem('gt-dark', next === 'dark' ? '1' : '0');
-    } catch {
-      // Ignore storage failures; the in-memory choice still applies this session.
-    }
+    writeStorage('gt-dark', next === 'dark' ? '1' : '0');
   };
 
   const selectChord = (symbol: string) => {
