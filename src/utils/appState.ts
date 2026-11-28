@@ -1,6 +1,12 @@
-import { canonicalRoot } from './catalog';
-import { DEFAULT_TUNING } from './notes';
+import { CHORD_QUALITIES, SCALE_TYPES, canonicalRoot } from './catalog';
+import { DEFAULT_TUNING, midiOf } from './notes';
 import type { KeyMode } from './keys';
+
+const CHORD_SUFFIXES = new Set(CHORD_QUALITIES.map((quality) => quality.suffix));
+const SCALE_NAMES = new Set<string>(SCALE_TYPES);
+/** Guitar-tool tunings stay between a two-string pair and a 12-string. */
+const MIN_TUNING_STRINGS = 2;
+const MAX_TUNING_STRINGS = 12;
 
 export type View = 'explore' | 'dictionary' | 'progressions' | 'genres' | 'practice';
 export type SelectionMode = 'chord' | 'scale' | 'identify';
@@ -68,7 +74,11 @@ export function decodeState(hash: string): Partial<AppState> {
   const t = p.get('t');
   if (t) {
     const strings = t.split(',').filter(Boolean);
-    if (strings.length >= 2) {
+    const playable =
+      strings.length >= MIN_TUNING_STRINGS &&
+      strings.length <= MAX_TUNING_STRINGS &&
+      strings.every((note) => midiOf(note) != null);
+    if (playable) {
       out.tuning = strings;
       // leave `custom` unset — TuningSelector auto-detects presets vs custom
     }
@@ -81,8 +91,10 @@ export function decodeState(hash: string): Partial<AppState> {
     const spelled = canonicalRoot(root);
     if (spelled) out.root = spelled;
   }
-  if (p.get('q') != null) out.quality = p.get('q')!;
-  if (p.get('sc')) out.scaleType = p.get('sc')!;
+  const quality = p.get('q');
+  if (quality != null && CHORD_SUFFIXES.has(quality)) out.quality = quality;
+  const scaleType = p.get('sc');
+  if (scaleType && SCALE_NAMES.has(scaleType)) out.scaleType = scaleType;
   const keyTonic = p.get('kt');
   if (keyTonic) {
     const spelled = canonicalRoot(keyTonic);
