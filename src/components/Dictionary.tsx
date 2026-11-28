@@ -1,9 +1,19 @@
 import { useMemo, useState } from 'react';
 import ChordView from './ChordView';
-import { ROOTS, CHORD_QUALITIES } from '../utils/catalog';
+import { ROOTS, CHORD_QUALITIES, splitChordSymbol } from '../utils/catalog';
 import { diatonicChords, type KeyMode } from '../utils/keys';
 import { notesForChord, voicePitchClasses } from '../utils/engine';
 import { playChord, stopAll } from '../utils/audio';
+import { Note } from 'tonal';
+import { prefersFlatKey, spellPitchClass } from '../utils/notes';
+
+/** Same spelling as the tonic chord in the list. C# stays sharp; A# reads Bb. */
+function headingRoot(keyTonic: string, tonicSymbol: string | undefined): string {
+  const written = tonicSymbol?.match(/^[A-G](?:#|b)?/)?.[0];
+  if (written) return written;
+  const flat = prefersFlatKey(keyTonic) && Note.chroma(keyTonic) !== 1;
+  return spellPitchClass(keyTonic, flat);
+}
 
 interface Props {
   root: string;
@@ -97,21 +107,24 @@ export function Dictionary({
       {filterByKey ? (
         <div className="panel">
           <div className="panel-title">
-            Diatonic chords of {keyTonic} {keyMode}
+            Diatonic chords of {headingRoot(keyTonic, diatonic[0]?.symbol)} {keyMode}
           </div>
           <div className="chip-row">
-            {diatonic.map((d) => (
+            {diatonic.map((d) => {
+              const split = splitChordSymbol(d.symbol);
+              return (
               <button
                 key={d.roman}
                 type="button"
                 onClick={() => select(d.symbol)}
-                aria-pressed={d.symbol === currentSymbol}
+                aria-pressed={split.root === root && split.quality === quality}
                 className="chip"
               >
                 <span className="faint small">{d.roman}</span>
                 <span>{d.symbol}</span>
               </button>
-            ))}
+              );
+            })}
           </div>
         </div>
       ) : (

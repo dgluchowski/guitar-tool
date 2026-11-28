@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMicPitch } from '../hooks/useMicPitch';
-import { midiOf, noteToFrequency } from '../utils/notes';
+import { playChord, stopAll } from '../utils/audio';
+import { midiOf, noteToFrequency, spellPitchClass, tuningUsesFlats } from '../utils/notes';
 
 interface Props {
   /** Current tuning's open-string notes, low → high (e.g. ["E2",...]). */
@@ -27,6 +28,7 @@ export function Tuner({ tuning }: Props) {
   });
 
   const listening = status === 'listening';
+  const flats = tuningUsesFlats(tuning);
   // A lock from a 7- or 8-string tuning must not point past a shorter tuning.
   const lockedIdx = targetIdx != null && targetIdx < tuning.length ? targetIdx : null;
   const targetNote = lockedIdx != null ? tuning[lockedIdx] : null;
@@ -64,7 +66,7 @@ export function Tuner({ tuning }: Props) {
       hasReading = true;
     }
   } else if (note) {
-    bigPc = note.pc;
+    bigPc = spellPitchClass(note.pc, flats);
     bigOct = String(note.octave);
     cents = note.cents;
     hasReading = true;
@@ -98,6 +100,18 @@ export function Tuner({ tuning }: Props) {
           />
           <span className="mono bpm">{gain}×</span>
         </label>
+        {targetNote && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              stopAll();
+              void playChord([targetNote], '2n');
+            }}
+          >
+            ▶ Play tone
+          </button>
+        )}
       </div>
       <p className="muted">
         {targetNote

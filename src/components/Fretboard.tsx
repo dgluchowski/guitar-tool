@@ -1,6 +1,6 @@
-import { useId, useMemo } from 'react';
+import { useId, useMemo, type KeyboardEvent, type SVGProps } from 'react';
 import { Note } from 'tonal';
-import { noteAtFret, pitchClassAtFret, spellPitchClass, SINGLE_DOT_FRETS, DOUBLE_DOT_FRETS } from '../utils/notes';
+import { noteAtFret, pitchClassAtFret, spellNoteName, spellPitchClass, SINGLE_DOT_FRETS, DOUBLE_DOT_FRETS } from '../utils/notes';
 import { contrastText } from '../utils/colors';
 
 export type Highlight = {
@@ -42,6 +42,28 @@ export interface FretboardProps {
   spellFlats?: boolean;
   /** Called when a note marker is clicked. `note` includes the octave. */
   onCellClick?: (stringIndex: number, fret: number, note: string) => void;
+}
+
+function markerLabel(open: string, fret: number, pitch: string, spellFlats: boolean): string {
+  return `${spellNoteName(open, spellFlats)} string, fret ${fret}, ${pitch}`;
+}
+
+function onMarkerKeyDown(event: KeyboardEvent<SVGGElement>, click: () => void) {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  click();
+}
+
+function interactiveMarker(click: (() => void) | undefined, label: string): SVGProps<SVGGElement> {
+  if (!click) return {};
+  return {
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': label,
+    onClick: click,
+    onKeyDown: (event) => onMarkerKeyDown(event, click),
+    style: { cursor: 'pointer' },
+  };
 }
 
 const CELL_W = 52;
@@ -152,6 +174,7 @@ export function Fretboard({
   return (
     <div className="fretboard-scroll">
       <svg
+        className="fretboard"
         viewBox={`0 0 ${totalWidth} ${totalHeight}`}
         role={onCellClick ? 'group' : 'img'}
         aria-label={description}
@@ -345,8 +368,7 @@ export function Fretboard({
                 <g
                   key={`m-${i}-${col.fret}`}
                   filter={`url(#${uid}-shadow)`}
-                  onClick={click}
-                  style={click ? { cursor: 'pointer' } : undefined}
+                  {...interactiveMarker(click, markerLabel(open, col.fret, pc, spellFlats))}
                 >
                   <circle cx={cx} cy={cy} r={MARKER_R} fill={hl.color} />
                   <circle cx={cx} cy={cy} r={MARKER_R - 1.2} fill="none" stroke="var(--marker-ring)" strokeWidth="1.6" />
@@ -368,14 +390,14 @@ export function Fretboard({
             if (!showAllNotes) {
               if (!click) return null;
               return (
-                <g key={`hit-${i}-${col.fret}`} onClick={click} style={{ cursor: 'pointer' }}>
+                <g key={`hit-${i}-${col.fret}`} {...interactiveMarker(click, markerLabel(open, col.fret, pc, spellFlats))}>
                   <circle cx={cx} cy={cy} r={MARKER_R} fill="transparent" />
                 </g>
               );
             }
 
             return (
-              <g key={`m-${i}-${col.fret}`} onClick={click} style={click ? { cursor: 'pointer' } : undefined}>
+              <g key={`m-${i}-${col.fret}`} {...interactiveMarker(click, markerLabel(open, col.fret, pc, spellFlats))}>
                 <circle cx={cx} cy={cy} r={MARKER_R - 2} fill="var(--ghost-fill)" stroke="var(--ghost-stroke)" strokeWidth="1" />
                 <text
                   x={cx}
@@ -403,12 +425,12 @@ export function Fretboard({
           const click = onCellClick && open
             ? () => onCellClick(m.string, m.fret, noteAtFret(open, m.fret))
             : undefined;
+          const pitch = open ? spellPitchClass(pitchClassAtFret(open, m.fret), spellFlats) : '';
           return (
             <g
               key={`pos-${m.string}-${m.fret}`}
               filter={`url(#${uid}-shadow)`}
-              onClick={click}
-              style={click ? { cursor: 'pointer' } : undefined}
+              {...(open ? interactiveMarker(click, markerLabel(open, m.fret, pitch, spellFlats)) : {})}
             >
               <circle cx={cx} cy={cy} r={MARKER_R} fill={m.color} />
               <circle cx={cx} cy={cy} r={MARKER_R - 1.2} fill="none" stroke="var(--marker-ring)" strokeWidth="1.6" />

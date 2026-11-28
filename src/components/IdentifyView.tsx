@@ -62,6 +62,17 @@ export function IdentifyView({ tuning, leftHanded, numFrets, onOpenChord }: Prop
       <div className="toolbar">
         <span className="title">Identify</span>
         <span className="muted">Click a fret on each string. Click it again to mute that string.</span>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!sounding.length}
+          onClick={() => {
+            stopAll();
+            void playChord(sounding.map((n) => n.note));
+          }}
+        >
+          ▶ Play chord
+        </button>
         <button type="button" className="btn" onClick={() => setFrets(tuning.map(() => null))} disabled={!sounding.length}>
           Clear
         </button>

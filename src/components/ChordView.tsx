@@ -165,11 +165,21 @@ export function ChordView({
   const positions: CellMarker[] | undefined = boardShape ? shapeMarkers(boardShape, marker, spell) : undefined;
   const mutedStrings: number[] | undefined = boardShape ? mutedFromShape(boardShape) : undefined;
 
-  const chooseVoicing = (index: number) => {
-    setSelected(index);
+  const showAllTones = () => {
+    setSelected(null);
     if (!overrideShape) return;
     setOverrideEpoch({ shape: overrideShape, dismissed: true });
     onOverrideClear?.();
+  };
+
+  const chooseVoicing = (index: number) => {
+    if (overrideShape) {
+      setSelected(index);
+      setOverrideEpoch({ shape: overrideShape, dismissed: true });
+      onOverrideClear?.();
+      return;
+    }
+    setSelected(selected === index ? null : index);
   };
 
   const playSelectedShape = () => {
@@ -194,6 +204,9 @@ export function ChordView({
         <span className="muted">{noteSet.pitches.map((p) => spell(p.pc)).join(' · ')}</span>
         <button type="button" onClick={playSelectedShape} className="btn btn-primary">
           ▶ Play
+        </button>
+        <button type="button" className="btn" aria-pressed={selected == null && !activeOverride} onClick={showAllTones}>
+          All tones
         </button>
         <div className="seg ml-auto" role="group" aria-label="Fretboard marker text">
           {(
@@ -316,7 +329,7 @@ export function ChordView({
         ) : (
           <p className="hint hint-flush">No playable voicings in this zone with these filters.</p>
         )}
-        <p className="hint">Strings low → high; x = muted. Click a voicing to show it on the board.</p>
+        <p className="hint">Strings low → high; x = muted. Click a voicing to show it, or click it again for every chord tone.</p>
       </div>
     </div>
   );

@@ -152,6 +152,16 @@ select {
   outline-offset: 2px;
 }
 
+.fretboard g[role='button']:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.fretboard g[role='button']:focus-visible circle {
+  stroke: var(--focus);
+  stroke-width: 2.5px;
+}
+
 .app-bg {
   min-height: 100%;
   color: var(--ink);
