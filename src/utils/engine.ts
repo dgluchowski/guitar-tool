@@ -347,6 +347,38 @@ function inversionFromDegree(degree: string): InversionName {
   return 'Ext Bass';
 }
 
+/**
+ * Groups of strings fretted at `base`, split wherever an open string rings
+ * between them. A muted string does not break the group: a barre can lie
+ * across a mute, but it cannot lie across an open string.
+ */
+function barreClusters(frets: (number | null)[], base: number): number[][] {
+  const atBase: number[] = [];
+  frets.forEach((f, i) => {
+    if (f === base) atBase.push(i);
+  });
+  const clusters: number[][] = [];
+  for (const i of atBase) {
+    const prev = clusters[clusters.length - 1];
+    const broken =
+      prev != null && frets.slice(prev[prev.length - 1] + 1, i).some((f) => f === 0);
+    if (!prev || broken) clusters.push([i]);
+    else prev.push(i);
+  }
+  return clusters;
+}
+
+/**
+ * Strings that can share one index-finger barre at `base`.
+ * Empty when no two notes at that fret are free of an open string between them.
+ */
+function barreStrings(frets: (number | null)[], base: number): number[] {
+  if (base <= 0) return [];
+  const clusters = barreClusters(frets, base).filter((c) => c.length >= 2);
+  clusters.sort((a, b) => b.length - a.length || a[0] - b[0]);
+  return clusters[0] ?? [];
+}
+
 /** Index finger on the barre (or the lone note at the lowest fret); 2–4 walk up by fret, then string. */
 function buildFingerMap(frets: (number | null)[]): FingerNumber[] | null {
   const map: FingerNumber[] = frets.map(() => null);
@@ -356,13 +388,18 @@ function buildFingerMap(frets: (number | null)[]): FingerNumber[] | null {
   });
   if (!fretted.length) return map;
   const base = Math.min(...fretted.map((n) => n.f));
-  for (const n of fretted) if (n.f === base) map[n.i] = 1;
-  const above = fretted.filter((n) => n.f !== base).sort((a, b) => a.f - b.f || a.i - b.i);
+  const barred = new Set(barreStrings(frets, base));
+  if (barred.size === 0) {
+    const lowest = fretted.reduce((a, b) => (a.f < b.f || (a.f === b.f && a.i < b.i) ? a : b));
+    barred.add(lowest.i);
+  }
+  for (const i of barred) map[i] = 1;
+  const rest = fretted.filter((n) => !barred.has(n.i)).sort((a, b) => a.f - b.f || a.i - b.i);
   const fingers: FingerNumber[] = [2, 3, 4];
-  for (let k = 0; k < above.length; k++) {
+  for (let k = 0; k < rest.length; k++) {
     const finger = fingers[k];
     if (!finger) return null;
-    map[above[k].i] = finger;
+    map[rest[k].i] = finger;
   }
   return map;
 }
@@ -379,7 +416,9 @@ function shapeFromFrets(
   ctx: SearchContext = LEGACY_CONTEXT,
 ): ChordShape | null {
   const soundingIdx = frets.map((f, i) => (f !== null ? i : -1)).filter((i) => i >= 0);
-  if (soundingIdx.length < 3) return null;
+  // Two strings can only sound two notes. Longer tunings still need a triad-sized grip.
+  const minSounding = tuning.length === 2 ? 2 : 3;
+  if (soundingIdx.length < minSounding) return null;
 
   for (const i of soundingIdx) {
     const fret = frets[i]!;
@@ -403,7 +442,9 @@ function shapeFromFrets(
     const required = triadChromas(tones);
     if (!required || !hasChromas(presentChromas, required)) return null;
   } else if (style === 'shell') {
-    if (soundingIdx.length < 3 || soundingIdx.length > 4 || !contiguous) return null;
+    // A 3-note shell may skip one string inside a 4-string span (3x34xx).
+    const shellSpan = soundingIdx[soundingIdx.length - 1] - soundingIdx[0];
+    if (soundingIdx.length < 3 || soundingIdx.length > 4 || shellSpan > 3) return null;
     const required = shellChromas(tones);
     if (!required || !hasChromas(presentChromas, required)) return null;
   } else if (style === 'drop2') {
@@ -413,7 +454,10 @@ function shapeFromFrets(
     if (soundingIdx.length < 4) return null;
     if (!hasChromas(presentChromas, tones.essentialChromas)) return null;
   } else if (!hasChromas(presentChromas, tones.essentialChromas)) {
-    return null;
+    // A 2-string tuning cannot hold three essential tones, so a partial grip
+    // (root+fifth of a triad, for example) is still a real shape.
+    const partialOk = tuning.length === 2 && tones.essentialChromas.length > tuning.length;
+    if (!partialOk) return null;
   }
 
   const fretted = soundingIdx.map((i) => frets[i]!).filter((f) => f > 0);
@@ -421,8 +465,8 @@ function shapeFromFrets(
   const topFret = fretted.length ? Math.max(...fretted) : 0;
   const span = fretted.length ? topFret - baseFret : 0;
   if (span >= ctx.maxFretSpan) return null;
-  const countAtBase = fretted.filter((f) => f === baseFret).length;
-  const barreSaving = countAtBase >= 2 ? countAtBase - 1 : 0;
+  const barre = barreStrings(frets, baseFret);
+  const barreSaving = barre.length >= 2 ? barre.length - 1 : 0;
   const fingers = fretted.length - barreSaving;
   if (fingers > 4) return null;
 

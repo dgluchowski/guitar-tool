@@ -1,17 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { EarQuestion } from '../utils/earExercises';
 import { playChord, playSequence, stopAll } from '../utils/audio';
+import { readStoredNumber, writeStorage } from '../utils/storage';
 
 interface Props {
   /** Generates a fresh question. Its identity changes when settings change. */
   make: () => EarQuestion;
   /** localStorage key for the best-streak record (per exercise + difficulty). */
   storageKey: string;
-}
-
-function readBest(key: string): number {
-  const n = Number(localStorage.getItem(key) || 0);
-  return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
 /**
@@ -25,7 +21,7 @@ export function EarQuiz({ make, storageKey }: Props) {
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [total, setTotal] = useState(0);
-  const [best, setBest] = useState(() => readBest(storageKey));
+  const [best, setBest] = useState(() => readStoredNumber(storageKey));
 
   // The parent remounts this quiz (via key) when the exercise or settings change.
   if (streak > best) setBest(streak);
@@ -34,7 +30,7 @@ export function EarQuiz({ make, storageKey }: Props) {
   useEffect(() => () => stopAll(), []);
 
   useEffect(() => {
-    localStorage.setItem(storageKey, String(best));
+    writeStorage(storageKey, String(best));
   }, [best, storageKey]);
 
   const playQuestion = (q: EarQuestion) => {

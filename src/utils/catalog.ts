@@ -65,7 +65,7 @@ export const SCALE_TYPES = [
 
 /** Split a chord symbol into root + quality suffix, e.g. "Bdim" -> {root:"B", quality:"dim"}. */
 export function splitChordSymbol(symbol: string): { root: string; quality: string } {
-  const m = symbol.match(/^([A-G][#b]?)(.*)$/);
+  const m = symbol.match(/^([A-G](?:[#b]){0,2})(.*)$/);
   if (!m) return { root: 'C', quality: '' };
   // Dropdowns only list sharp spellings, so Bb must become A# or the select shows a blank value.
   return { root: canonicalRoot(m[1]) ?? 'C', quality: m[2] };

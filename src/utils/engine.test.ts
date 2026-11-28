@@ -281,6 +281,77 @@ describe('voicing style and string register', () => {
     }
   });
 
+  it('allows a one-string skip in a 3-note shell and still bars across a mute', () => {
+    const shells = findChordShapes('G7', STANDARD, { voicingStyle: 'shell', maxFrets: 15, limit: 80 });
+    const skipped = shells.filter((shape) => {
+      const strings = shape.positions.map((p) => p.string);
+      return strings.length === 3 && Math.max(...strings) - Math.min(...strings) > 2;
+    });
+    expect(skipped.length).toBeGreaterThan(0);
+    const grip = shells.find((shape) => fretStr(shape.frets) === '3x34xx');
+    expect(grip).toBeDefined();
+    expect(degrees(grip!)).toEqual(new Set(['1', '3', 'b7']));
+    // The muted A string sits between two notes at fret 3, so they still share a barre.
+    expect(grip!.fingerMap).toEqual([1, null, 1, 2, null, null]);
+    expect(grip!.fingers).toBe(2);
+    for (const shape of shells) {
+      const strings = shape.positions.map((p) => p.string);
+      expect(Math.max(...strings) - Math.min(...strings)).toBeLessThanOrEqual(3);
+      expect(shape.positions.length).toBeGreaterThanOrEqual(3);
+      expect(shape.positions.length).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('does not barre across an open string', () => {
+    const shapes = findChordShapes('C', STANDARD, { maxFrets: 12, limit: 40 });
+    const minor = findChordShapes('Cm', STANDARD, { maxFrets: 12, limit: 40 });
+    const seventh = findChordShapes('C7', STANDARD, { maxFrets: 12, limit: 40 });
+    const cm = minor.find((shape) => fretStr(shape.frets) === 'x31013');
+    const c7 = seventh.find((shape) => fretStr(shape.frets) === '012010');
+    expect(cm).toBeDefined();
+    expect(c7).toBeDefined();
+    // x31013 and 012010 each have an open string between the two notes at the base fret.
+    expect(cm!.fingerMap).toEqual([null, 3, 1, null, 2, 4]);
+    expect(cm!.fingers).toBe(4);
+    expect(c7!.fingerMap).toEqual([null, 1, 3, null, 2, null]);
+    expect(c7!.fingers).toBe(3);
+    // 335053 bars the two adjacent fret-3 notes and gives the note past the open G its own finger.
+    const split = shapes.find((shape) => fretStr(shape.frets) === '335053');
+    expect(split).toBeDefined();
+    expect(split!.fingerMap[0]).toBe(1);
+    expect(split!.fingerMap[1]).toBe(1);
+    expect(split!.fingerMap[5]).not.toBe(1);
+
+    for (const shape of [...shapes, ...minor, ...seventh]) {
+      const barred = shape.fingerMap
+        .map((finger, i) => (finger === 1 ? i : -1))
+        .filter((i) => i >= 0);
+      if (barred.length < 2) continue;
+      const openBetween = shape.frets.slice(barred[0] + 1, barred[barred.length - 1]).some((fret) => fret === 0);
+      expect(openBetween, fretStr(shape.frets)).toBe(false);
+    }
+
+    const f = findChordShapes('F', STANDARD, { maxFrets: 12, limit: 20 }).find(
+      (shape) => fretStr(shape.frets) === '133211',
+    );
+    expect(f).toBeDefined();
+    expect(f!.fingerMap.filter((finger) => finger === 1).length).toBeGreaterThan(1);
+    expect(f!.fingers).toBeLessThan(f!.frets.filter((fret) => fret != null && fret > 0).length);
+  });
+
+  it('returns shapes for a 2-string custom tuning', () => {
+    const fifths = findChordShapes('D5', ['D3', 'A3'], { maxFrets: 12 });
+    expect(fifths.length).toBeGreaterThan(0);
+    expect(fifths.map((shape) => fretStr(shape.frets))).toContain('00');
+
+    const triads = findChordShapes('C', ['C3', 'G3'], { maxFrets: 12 });
+    expect(triads.length).toBeGreaterThan(0);
+    for (const shape of [...fifths, ...triads]) {
+      expect(shape.positions.length).toBeGreaterThanOrEqual(2);
+      expect(shape.fingers).toBeLessThanOrEqual(4);
+    }
+  });
+
   it('keeps a low-string filter on the bottom of an 8-string tuning', () => {
     const shapes = findChordShapes('E5', STANDARD_8, { stringGroup: 'low', maxFrets: 12, limit: 8 });
     expect(shapes.length).toBeGreaterThan(0);

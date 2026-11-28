@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Fretboard, { type CellMarker } from './Fretboard';
 import { useMicPitch } from '../hooks/useMicPitch';
 import { pitchClassAtFret, pitchClassesInWindow, samePitchClass } from '../utils/notes';
+import { readStoredNumber, writeStorage } from '../utils/storage';
 
 interface Props {
   /** Current tuning's open-string notes, used for the optional fretboard hint. */
@@ -15,11 +16,6 @@ const CONFIRM_FRAMES = 3;
 /** Cents tolerance — generous so beginners aren't blocked by intonation. */
 const CENTS_TOLERANCE = 40;
 const BEST_KEY = 'gt-trainer-best';
-
-function readBest(key: string): number {
-  const n = Number(localStorage.getItem(key) || 0);
-  return Number.isFinite(n) && n > 0 ? n : 0;
-}
 
 function pickNext(pool: string[], current: string | null): string {
   const choices = pool.filter((n) => n !== current);
@@ -38,7 +34,7 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
   const [target, setTarget] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
-  const [best, setBest] = useState(() => readBest(BEST_KEY));
+  const [best, setBest] = useState(() => readStoredNumber(BEST_KEY));
   const [flash, setFlash] = useState(false);
 
   const matchFramesRef = useRef(0);
@@ -124,7 +120,7 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
   if (streak > best) setBest(streak);
 
   useEffect(() => {
-    localStorage.setItem(BEST_KEY, String(best));
+    writeStorage(BEST_KEY, String(best));
   }, [best]);
 
   const skip = () => {
