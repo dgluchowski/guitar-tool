@@ -21,23 +21,45 @@ export function Metronome() {
   const [running, setRunning] = useState(false);
   const [beat, setBeat] = useState(-1);
   const taps = useRef<number[]>([]);
+  // Updated from the controls, read on the next beat, so the scheduler is not rebuilt.
+  const bpmRef = useRef(bpm);
+  const signatureRef = useRef(signature);
+
+  const setTempo = (next: number) => {
+    const clamped = Math.min(240, Math.max(40, next));
+    bpmRef.current = clamped;
+    setBpm(clamped);
+  };
+
+  const setMeter = (next: SignatureId) => {
+    signatureRef.current = next;
+    setSignature(next);
+  };
 
   const spec = signatureById(signature);
 
   useEffect(() => {
     if (!running) return;
-    let current = 0;
+    let beatIndex = 0;
     let timer = 0;
     let cancelled = false;
-    const pulse = signatureById(signature);
+    let nextBeatAt = performance.now();
 
     const tick = () => {
       if (cancelled) return;
-      const accent = (pulse.accents as readonly number[]).includes(current);
+      const pulse = signatureById(signatureRef.current);
+      const index = beatIndex % pulse.beats;
+      const accent = (pulse.accents as readonly number[]).includes(index);
       void playMetronomeClick(accent);
-      setBeat(current);
-      current = (current + 1) % pulse.beats;
-      timer = window.setTimeout(tick, (60 / bpm) * 1000);
+      setBeat(index);
+      beatIndex += 1;
+      const interval = 60000 / bpmRef.current;
+      nextBeatAt += interval;
+      const now = performance.now();
+      // A hidden tab can wake far behind the grid. Jump ahead instead of
+      // dumping one click per missed beat.
+      if (now - nextBeatAt > interval) nextBeatAt = now + interval;
+      timer = window.setTimeout(tick, Math.max(0, nextBeatAt - now));
     };
     tick();
     return () => {
@@ -45,7 +67,7 @@ export function Metronome() {
       window.clearTimeout(timer);
       setBeat(-1);
     };
-  }, [bpm, running, signature]);
+  }, [running]);
 
   const tapTempo = () => {
     const now = performance.now();
@@ -56,7 +78,7 @@ export function Metronome() {
     let total = 0;
     for (let i = 1; i < recent.length; i++) total += recent[i] - recent[i - 1];
     const next = Math.round(60000 / (total / (recent.length - 1)));
-    setBpm(Math.min(240, Math.max(40, next)));
+    setTempo(next);
   };
 
   return (
@@ -75,7 +97,7 @@ export function Metronome() {
             min={40}
             max={240}
             value={bpm}
-            onChange={(e) => setBpm(Number(e.target.value))}
+            onChange={(e) => setTempo(Number(e.target.value))}
             aria-label="Tempo in beats per minute"
           />
           <span className="mono bpm">{bpm} bpm</span>
@@ -84,7 +106,7 @@ export function Metronome() {
           Meter
           <select
             value={signature}
-            onChange={(e) => setSignature(e.target.value as SignatureId)}
+            onChange={(e) => setMeter(e.target.value as SignatureId)}
             className="control"
             aria-label="Time signature"
           >
@@ -98,7 +120,7 @@ export function Metronome() {
       </div>
 
       <div className="panel">
-        <div className="chip-row" aria-live="polite" aria-label="Current beat">
+        <div className="chip-row" aria-label="Current beat">
           {Array.from({ length: spec.beats }, (_, i) => (
             <span key={i} className={beat === i ? 'chip is-correct' : 'chip'} aria-current={beat === i ? 'true' : undefined}>
               {i + 1}

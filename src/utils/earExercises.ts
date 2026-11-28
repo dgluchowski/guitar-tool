@@ -76,7 +76,10 @@ function makeInterval(s: EarSettings): EarQuestion {
   return {
     choices: pool.map((x) => INTERVAL_NAMES[x]),
     answerIndex: pool.indexOf(semis),
-    reveal: `${INTERVAL_NAMES[semis]} (${lo} → ${hi})`,
+    reveal:
+      s.direction === 'harmonic'
+        ? `${INTERVAL_NAMES[semis]} (${lo} + ${hi})`
+        : `${INTERVAL_NAMES[semis]} (${notes[0]} → ${notes[1]})`,
     notes,
     play: s.direction === 'harmonic' ? 'chord' : 'sequence',
   };
