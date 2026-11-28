@@ -39,6 +39,25 @@ describe('ear exercises', () => {
     }
   });
 
+  it('descending reveal lists the higher note first', () => {
+    const e = ex('interval');
+    for (let n = 0; n < 40; n++) {
+      const q = e.make({ ...base, difficulty: 'hard', direction: 'desc' });
+      expect(midiOf(q.notes[0])!).toBeGreaterThan(midiOf(q.notes[1])!);
+      expect(q.reveal).toBe(`${q.choices[q.answerIndex]} (${q.notes[0]} → ${q.notes[1]})`);
+    }
+  });
+
+  it('harmonic reveal puts a plus between the lower and higher notes', () => {
+    const e = ex('interval');
+    for (let n = 0; n < 40; n++) {
+      const q = e.make({ ...base, difficulty: 'medium', direction: 'harmonic' });
+      expect(midiOf(q.notes[0])!).toBeLessThanOrEqual(midiOf(q.notes[1])!);
+      expect(q.reveal).toBe(`${q.choices[q.answerIndex]} (${q.notes[0]} + ${q.notes[1]})`);
+      expect(q.play).toBe('chord');
+    }
+  });
+
   it('higher-or-lower marks the genuinely higher note', () => {
     const e = ex('higher-lower');
     for (let n = 0; n < 50; n++) {

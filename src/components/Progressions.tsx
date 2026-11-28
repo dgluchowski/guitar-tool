@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ChordView from './ChordView';
 import { ROOTS } from '../utils/catalog';
 import { resolveProgression, type KeyMode } from '../utils/keys';
@@ -41,8 +41,10 @@ export function Progressions({
   onProgressionChange,
 }: Props) {
   const [bpm, setBpm] = useState(90);
+  const [loop, setLoop] = useState(false);
   const [playingIndex, setPlayingIndex] = useState(-1);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [pinnedIndex, setPinnedIndex] = useState<number | null>(null);
   const [neck, setNeck] = useState<NeckZoneChoice>('open');
 
   const chords = useMemo(
@@ -59,12 +61,38 @@ export function Progressions({
     [progression],
   );
 
+  const progressionShapes = useMemo(
+    () => selectProgressionVoicings(chords, tuning, numFrets, neck),
+    [chords, tuning, numFrets, neck],
+  );
+
   useEffect(() => () => stopAll(), []);
 
+  // Stop a running progression when the notes it was scheduled with change.
+  // The flag is cleared during render (same pattern as a changed chord resetting
+  // its voicing) and the effect performs the actual stop, only while playing.
+  const playbackSettings = `${keyTonic}|${keyMode}|${neck}|${bpm}|${tuning.join(',')}|${progression.join('\u0001')}`;
+  const [trackedPlayback, setTrackedPlayback] = useState(playbackSettings);
+  const isPlayingRef = useRef(isPlaying);
+  useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+  if (trackedPlayback !== playbackSettings) {
+    setTrackedPlayback(playbackSettings);
+    if (isPlaying) {
+      setIsPlaying(false);
+      setPlayingIndex(-1);
+    }
+  }
+  useEffect(() => {
+    return () => {
+      if (isPlayingRef.current) stopAll();
+    };
+  }, [playbackSettings]);
+
   const play = async () => {
-    const shapes = selectProgressionVoicings(chords, tuning, numFrets, neck);
     const steps = chords.map((c, i) => {
-      const shape = shapes[i];
+      const shape = progressionShapes[i];
       if (shape) {
         const notes = shape.positions
           .slice()
@@ -75,14 +103,19 @@ export function Progressions({
       const set = notesForChord(c);
       return { notes: set.pitches.length ? voicePitchClasses(set.pitches.map((p) => p.pc)) : [] };
     });
+    if (!steps.length) return;
     setIsPlaying(true);
     await playProgression(steps, {
       bpm,
       beatsPerChord: 4,
+      loop,
       onStep: (i) => {
         setPlayingIndex(i);
         if (i === -1) setIsPlaying(false);
-        else onSelectChord(chords[i]);
+        else if (chords[i]) {
+          setPinnedIndex(i);
+          onSelectChord(chords[i]);
+        }
       },
     });
   };
@@ -93,11 +126,21 @@ export function Progressions({
     setPlayingIndex(-1);
   };
 
+  const showStep = (index: number) => {
+    const symbol = chords[index];
+    if (!symbol) return;
+    setPinnedIndex(index);
+    onSelectChord(symbol);
+  };
+
   const editNumeral = (i: number, value: string) => {
     const next = [...progression];
     next[i] = value;
     onProgressionChange(next);
   };
+
+  const shownIndex = isPlaying && playingIndex >= 0 ? playingIndex : pinnedIndex;
+  const overrideShape = shownIndex != null ? progressionShapes[shownIndex] ?? null : null;
 
   return (
     <div className="stack">
@@ -162,6 +205,11 @@ export function Progressions({
           <span className="mono bpm">{bpm} bpm</span>
         </label>
 
+        <label className="check">
+          <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />
+          Loop
+        </label>
+
         {isPlaying ? (
           <button type="button" onClick={stop} className="btn btn-danger">
             ■ Stop
@@ -177,14 +225,14 @@ export function Progressions({
         <div className="panel-title">Progression (Roman numerals)</div>
         <div className="chip-row">
           {progression.map((rn, i) => (
-            <div key={i} className={playingIndex === i ? 'numeral is-active' : 'numeral'}>
+            <div key={i} className={shownIndex === i ? 'numeral is-active' : 'numeral'}>
               <input
                 value={rn}
                 onChange={(e) => editNumeral(i, e.target.value)}
                 className="control numeral-input"
                 aria-label={`Chord ${i + 1} numeral`}
               />
-              <button type="button" onClick={() => onSelectChord(chords[i])} className="link">
+              <button type="button" onClick={() => showStep(i)} className="link" disabled={!chords[i]}>
                 {chords[i] || '?'}
               </button>
             </div>
@@ -201,7 +249,14 @@ export function Progressions({
         <p className="hint">Edit numerals (e.g. I, ii, V7, vii°, bVII). Click a chord name to show it on the fretboard.</p>
       </div>
 
-      <ChordView chordSymbol={selectedChord} tuning={tuning} leftHanded={leftHanded} numFrets={numFrets} />
+      <ChordView
+        chordSymbol={selectedChord}
+        tuning={tuning}
+        leftHanded={leftHanded}
+        numFrets={numFrets}
+        overrideShape={overrideShape}
+        onOverrideClear={() => setPinnedIndex(null)}
+      />
     </div>
   );
 }

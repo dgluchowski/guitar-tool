@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Fretboard, { type CellMarker } from './Fretboard';
 import { useMicPitch } from '../hooks/useMicPitch';
-import { pitchClassAtFret, pitchClassesInWindow, samePitchClass } from '../utils/notes';
+import {
+  pitchClassAtFret,
+  pitchClassesInWindow,
+  samePitchClass,
+  spellPitchClass,
+  tuningUsesFlats,
+} from '../utils/notes';
 import { readStoredNumber, writeStorage } from '../utils/storage';
 
 interface Props {
@@ -30,6 +36,8 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
   const [stringTo, setStringTo] = useState(() => tuning.length);
   const [fretFrom, setFretFrom] = useState(0);
   const [fretTo, setFretTo] = useState(numFrets);
+  const [prevStringCount, setPrevStringCount] = useState(() => tuning.length);
+  const [prevFretCount, setPrevFretCount] = useState(numFrets);
   const [tapped, setTapped] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [score, setScore] = useState(0);
@@ -118,6 +126,18 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
   }, [note, listening, tapMode, target, advance]);
 
   if (streak > best) setBest(streak);
+  // A window that already covered every string or fret keeps covering them when
+  // the neck grows. A window the player narrowed stays where they left it.
+  if (tuning.length !== prevStringCount) {
+    setPrevStringCount(tuning.length);
+    if (tuning.length > prevStringCount && stringTo === prevStringCount) setStringTo(tuning.length);
+  }
+  if (numFrets !== prevFretCount) {
+    setPrevFretCount(numFrets);
+    if (numFrets > prevFretCount && fretTo === prevFretCount) setFretTo(numFrets);
+  }
+  // A failed mic start used to leave the last target up with "listening…".
+  if (!tapMode && status === 'error' && target != null) setTarget(null);
 
   useEffect(() => {
     writeStorage(BEST_KEY, String(best));
@@ -132,12 +152,15 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
   const inWindow = (stringIndex: number, fret: number) =>
     stringIndex >= stringLo && stringIndex <= stringHi && fret >= fretLo && fret <= fretHi;
 
+  const flats = tuningUsesFlats(tuning);
+  const spell = (pc: string) => spellPitchClass(pc, flats);
+
   const answerPositions: CellMarker[] = [];
   if (target) {
     for (let s = Math.max(0, stringLo); s <= stringHi && s < tuning.length; s++) {
       for (let f = fretLo; f <= fretHi; f++) {
         if (samePitchClass(pitchClassAtFret(tuning[s], f), target)) {
-          answerPositions.push({ string: s, fret: f, color: '#F0E442', label: target });
+          answerPositions.push({ string: s, fret: f, color: '#F0E442', label: spell(target) });
         }
       }
     }
@@ -275,15 +298,15 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
         {target ? (
           <>
             <div className="muted">{tapMode ? 'Tap this note inside the window' : 'Play this note (any octave)'}</div>
-            <div className="hero-note">{target}</div>
+            <div className="hero-note">{spell(target)}</div>
             <div style={{ minHeight: '1.5rem' }}>
               {flash ? (
                 <span className="ok-text">Correct! ✓</span>
               ) : tapMode && tapped ? (
-                <span className="faint">that’s {tapped}</span>
+                <span className="faint">that’s {spell(tapped)}</span>
               ) : note && !tapMode ? (
                 <span className="faint">
-                  heard {note.pc}
+                  heard {spell(note.pc)}
                   {note.octave}…
                 </span>
               ) : (
@@ -318,6 +341,7 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
             numFrets={numFrets}
             fretRange={[fretLo, Math.min(fretHi, numFrets)]}
             leftHanded={leftHanded}
+            spellFlats={flats}
             showAllNotes={false}
             positions={showHint ? answerPositions : undefined}
             mutedStrings={outsideStrings}

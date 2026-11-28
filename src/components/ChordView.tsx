@@ -4,6 +4,7 @@ import {
   notesForChord,
   findChordShapesByPosition,
   voicePitchClasses,
+  type ChordShape,
   type InversionName,
   type StringGroup,
   type VoicingStyle,
@@ -17,6 +18,13 @@ interface Props {
   tuning: string[];
   leftHanded: boolean;
   numFrets: number;
+  /**
+   * Shape to draw and play instead of the selected voicing card.
+   * Clicking a card clears it so the list stays interactive.
+   */
+  overrideShape?: ChordShape | null;
+  /** Fired when a voicing card replaces the override. */
+  onOverrideClear?: () => void;
 }
 
 type MarkerMode = 'degree' | 'note' | 'finger';
@@ -47,6 +55,31 @@ const GROUPS: { id: StringGroup; label: string }[] = [
   { id: 'high', label: 'High strings' },
 ];
 
+function shapeMarkers(shape: ChordShape, marker: MarkerMode, spell: (pc: string) => string): CellMarker[] {
+  return shape.positions.map((p) => {
+    const finger = shape.fingerMap[p.string];
+    const label =
+      marker === 'note' ? spell(p.pc) : marker === 'finger' ? (finger == null ? '0' : String(finger)) : p.degree;
+    return {
+      string: p.string,
+      fret: p.fret,
+      color: colorForDegree(p.degree),
+      label,
+    };
+  });
+}
+
+function mutedFromShape(shape: ChordShape): number[] {
+  return shape.frets.flatMap((fret, index) => (fret === null ? [index] : []));
+}
+
+function frettedNotes(shape: ChordShape, tuning: string[]): string[] {
+  return shape.positions
+    .slice()
+    .sort((a, b) => a.string - b.string)
+    .map((p) => noteAtFret(tuning[p.string], p.fret));
+}
+
 function inversionBadge(name: InversionName): string {
   if (name === '1st Inv') return '1st inv';
   if (name === '2nd Inv') return '2nd inv';
@@ -55,12 +88,29 @@ function inversionBadge(name: InversionName): string {
   return 'Root';
 }
 
-export function ChordView({ chordSymbol, tuning, leftHanded, numFrets }: Props) {
+export function ChordView({
+  chordSymbol,
+  tuning,
+  leftHanded,
+  numFrets,
+  overrideShape = null,
+  onOverrideClear,
+}: Props) {
   const [selected, setSelected] = useState<number | null>(0);
   const [zoneId, setZoneId] = useState('all');
   const [voicingStyle, setVoicingStyle] = useState<VoicingStyle>('all');
   const [stringGroup, setStringGroup] = useState<StringGroup>('all');
   const [marker, setMarker] = useState<MarkerMode>('degree');
+  // Dismissed only for the shape currently passed in. A new shape (next progression
+  // step, or the same step chosen again after the override was cleared) shows again.
+  const [overrideEpoch, setOverrideEpoch] = useState<{ shape: ChordShape | null; dismissed: boolean }>({
+    shape: null,
+    dismissed: false,
+  });
+  if (overrideEpoch.shape !== overrideShape) {
+    setOverrideEpoch({ shape: overrideShape, dismissed: false });
+  }
+  const activeOverride = overrideShape && !overrideEpoch.dismissed ? overrideShape : null;
 
   const noteSet = useMemo(() => notesForChord(chordSymbol), [chordSymbol]);
   const flats = prefersFlatKey(noteSet.root) || tuningUsesFlats(tuning);
@@ -109,39 +159,28 @@ export function ChordView({ chordSymbol, tuning, leftHanded, numFrets }: Props) 
     };
   }
 
-  const showing = selected != null && shapes[selected];
+  const showing = selected != null && shapes[selected] ? shapes[selected] : null;
+  const boardShape = activeOverride ?? showing;
 
-  const positions: CellMarker[] | undefined = showing
-    ? shapes[selected].positions.map((p) => {
-        const finger = shapes[selected].fingerMap[p.string];
-        const label =
-          marker === 'note' ? spell(p.pc) : marker === 'finger' ? (finger == null ? '0' : String(finger)) : p.degree;
-        return {
-          string: p.string,
-          fret: p.fret,
-          color: colorForDegree(p.degree),
-          label,
-        };
-      })
-    : undefined;
+  const positions: CellMarker[] | undefined = boardShape ? shapeMarkers(boardShape, marker, spell) : undefined;
+  const mutedStrings: number[] | undefined = boardShape ? mutedFromShape(boardShape) : undefined;
 
-  const mutedStrings: number[] | undefined = showing
-    ? shapes[selected].frets.map((f, i) => (f === null ? i : -1)).filter((i) => i >= 0)
-    : undefined;
+  const chooseVoicing = (index: number) => {
+    setSelected(index);
+    if (!overrideShape) return;
+    setOverrideEpoch({ shape: overrideShape, dismissed: true });
+    onOverrideClear?.();
+  };
 
   const playSelectedShape = () => {
     // Cut any current playback so rapid presses don't stack.
     stopAll();
-    if (!showing) {
+    if (!boardShape) {
       playChord(voicePitchClasses(noteSet.pitches.map((p) => p.pc)));
       return;
     }
-    // Play the actual fretted notes (with their real octaves) of the chosen voicing.
-    const notes = shapes[selected].positions
-      .slice()
-      .sort((a, b) => a.string - b.string)
-      .map((p) => noteAtFret(tuning[p.string], p.fret));
-    playChord(notes);
+    // Play the actual fretted notes (with their real octaves) of the shape on the board.
+    playChord(frettedNotes(boardShape, tuning));
   };
 
   if (!noteSet.pitches.length) {
@@ -182,10 +221,10 @@ export function ChordView({ chordSymbol, tuning, leftHanded, numFrets }: Props) 
             stopAll();
             void playChord([note], '8n');
           }}
-          highlightedNotes={showing ? undefined : highlightedNotes}
+          highlightedNotes={boardShape ? undefined : highlightedNotes}
           positions={positions}
           mutedStrings={mutedStrings}
-          showAllNotes={!showing}
+          showAllNotes={!boardShape}
         />
         <div className="legend">
           {noteSet.pitches.map((p) => (
@@ -252,8 +291,8 @@ export function ChordView({ chordSymbol, tuning, leftHanded, numFrets }: Props) 
               <button
                 key={i}
                 type="button"
-                onClick={() => setSelected(i)}
-                aria-pressed={selected === i}
+                onClick={() => chooseVoicing(i)}
+                aria-pressed={!activeOverride && selected === i}
                 className="voicing"
                 title={`${s.positionLabel}, ${inversionBadge(s.inversion)}, ${s.fingers} finger(s), base fret ${s.baseFret}`}
               >

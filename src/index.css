@@ -590,8 +590,13 @@ input[type="range"] {
   text-align: left;
 }
 
-.link:hover {
+.link:hover:not(:disabled) {
   text-decoration: underline;
+}
+
+.link:disabled {
+  color: var(--ink-tertiary);
+  cursor: default;
 }
 
 .chip,
