@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ChordView from './ChordView';
-import { ROOTS } from '../utils/catalog';
+import { ROOTS, rootOptionLabel } from '../utils/catalog';
 import { resolveProgression, type KeyMode } from '../utils/keys';
 import { notesForChord, selectProgressionVoicings, voicePitchClasses, type NeckZoneChoice } from '../utils/engine';
 import { noteAtFret } from '../utils/notes';
@@ -150,7 +150,7 @@ export function Progressions({
           <select value={keyTonic} onChange={(e) => onKeyChange({ keyTonic: e.target.value })} className="control">
             {ROOTS.map((r) => (
               <option key={r} value={r}>
-                {r}
+                {rootOptionLabel(r)}
               </option>
             ))}
           </select>
@@ -246,7 +246,11 @@ export function Progressions({
             </button>
           )}
         </div>
-        <p className="hint">Edit numerals (e.g. I, ii, V7, vii°, bVII). Click a chord name to show it on the fretboard.</p>
+        <p className="hint">
+          Edit numerals (e.g. I, ii, V7, vii°, bVII). vii° is a diminished triad, iiø7 and ii°7 are
+          half-diminished (m7b5), and viidim7 is fully diminished (dim7). Click a chord name to show it on the
+          fretboard.
+        </p>
       </div>
 
       <ChordView

@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import ChordView from './ChordView';
-import { ROOTS, CHORD_QUALITIES, splitChordSymbol } from '../utils/catalog';
+import { ROOTS, CHORD_QUALITIES, rootOptionLabel, splitChordSymbol } from '../utils/catalog';
 import { diatonicChords, type KeyMode } from '../utils/keys';
 import { notesForChord, voicePitchClasses } from '../utils/engine';
 import { playChord, stopAll } from '../utils/audio';
 import { Note } from 'tonal';
-import { prefersFlatKey, spellPitchClass } from '../utils/notes';
+import { prefersFlatKey, spellKeyRoot, spellPitchClass } from '../utils/notes';
 
 /** Same spelling as the tonic chord in the list. C# stays sharp; A# reads Bb. */
 function headingRoot(keyTonic: string, tonicSymbol: string | undefined): string {
@@ -77,7 +77,7 @@ export function Dictionary({
             >
               {ROOTS.map((r) => (
                 <option key={r} value={r}>
-                  {r}
+                  {rootOptionLabel(r)}
                 </option>
               ))}
             </select>
@@ -139,26 +139,30 @@ export function Dictionary({
               </tr>
             </thead>
             <tbody>
-              {ROOTS.map((r) => (
-                <tr key={r}>
-                  <th className="root">{r}</th>
-                  {qualities.map((q) => {
-                    const symbol = `${r}${q.suffix}`;
-                    return (
-                      <td key={q.label}>
-                        <button
-                          type="button"
-                          onClick={() => select(symbol)}
-                          aria-pressed={symbol === currentSymbol}
-                          className="dict-cell"
-                        >
-                          {symbol}
-                        </button>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+              {ROOTS.map((r) => {
+                const label = spellKeyRoot(r);
+                return (
+                  <tr key={r}>
+                    <th className="root">{label}</th>
+                    {qualities.map((q) => {
+                      const symbol = `${r}${q.suffix}`;
+                      return (
+                        <td key={q.label}>
+                          <button
+                            type="button"
+                            onClick={() => select(symbol)}
+                            aria-pressed={symbol === currentSymbol}
+                            className="dict-cell"
+                          >
+                            {label}
+                            {q.suffix}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

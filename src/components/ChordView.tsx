@@ -9,6 +9,7 @@ import {
   type StringGroup,
   type VoicingStyle,
 } from '../utils/engine';
+import { chordMarkerState, type ChordMarkerMode } from '../utils/catalog';
 import { noteAtFret, prefersFlatKey, spellChordSymbol, spellPitchClass, tuningUsesFlats } from '../utils/notes';
 import { colorForDegree } from '../utils/colors';
 import { playChord, stopAll } from '../utils/audio';
@@ -27,7 +28,9 @@ interface Props {
   onOverrideClear?: () => void;
 }
 
-type MarkerMode = 'degree' | 'note' | 'finger';
+type MarkerMode = ChordMarkerMode;
+
+const FINGERS_NEED_VOICING = 'Select a single voicing to see fingerings';
 
 const ZONE_CHIP: Record<string, string> = {
   open: 'Open 0–4',
@@ -151,18 +154,19 @@ export function ChordView({
     setSelected(shapes.length ? 0 : null);
   }
 
+  const showing = selected != null && shapes[selected] ? shapes[selected] : null;
+  const boardShape = activeOverride ?? showing;
+  const markerState = chordMarkerState(marker, boardShape != null);
+
   const highlightedNotes: HighlightMap = {};
   for (const p of noteSet.pitches) {
     highlightedNotes[p.pc] = {
       color: colorForDegree(p.degree),
-      label: marker === 'note' ? spell(p.pc) : p.degree,
+      label: markerState.active === 'note' ? spell(p.pc) : p.degree,
     };
   }
 
-  const showing = selected != null && shapes[selected] ? shapes[selected] : null;
-  const boardShape = activeOverride ?? showing;
-
-  const positions: CellMarker[] | undefined = boardShape ? shapeMarkers(boardShape, marker, spell) : undefined;
+  const positions: CellMarker[] | undefined = boardShape ? shapeMarkers(boardShape, markerState.active, spell) : undefined;
   const mutedStrings: number[] | undefined = boardShape ? mutedFromShape(boardShape) : undefined;
 
   const showAllTones = () => {
@@ -216,7 +220,14 @@ export function ChordView({
               ['finger', 'Fingers'],
             ] as const
           ).map(([id, label]) => (
-            <button key={id} type="button" onClick={() => setMarker(id)} aria-pressed={marker === id}>
+            <button
+              key={id}
+              type="button"
+              onClick={() => setMarker(id)}
+              aria-pressed={markerState.active === id}
+              disabled={id === 'finger' && markerState.fingersDisabled}
+              title={id === 'finger' && markerState.fingersDisabled ? FINGERS_NEED_VOICING : undefined}
+            >
               {label}
             </button>
           ))}

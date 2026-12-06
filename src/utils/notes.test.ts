@@ -6,7 +6,9 @@ import {
   noteToFrequency,
   pitchClassesInWindow,
   prefersFlatKey,
+  scaleUsesFlats,
   spellChordSymbol,
+  spellKeyRoot,
   spellPitchClass,
   tuningUsesFlats,
   TUNINGS,
@@ -108,5 +110,38 @@ describe('flat spelling', () => {
   it('treats a flat-spelled tuning as a flat board', () => {
     expect(tuningUsesFlats(['Eb2', 'Ab2', 'Db3', 'Gb3', 'Bb3', 'Eb4'])).toBe(true);
     expect(tuningUsesFlats(['E2', 'A2', 'D3', 'G3', 'B3', 'E4'])).toBe(false);
+  });
+
+  it('keeps C# sharp and respells A#, D#, and G# on their own', () => {
+    expect(spellKeyRoot('C#')).toBe('C#');
+    expect(spellKeyRoot('A#')).toBe('Bb');
+    expect(spellKeyRoot('D#')).toBe('Eb');
+    expect(spellKeyRoot('G#')).toBe('Ab');
+    expect(spellKeyRoot('F#')).toBe('F#');
+    expect(spellKeyRoot('F')).toBe('F');
+    expect(spellKeyRoot('B')).toBe('B');
+  });
+});
+
+describe('scaleUsesFlats', () => {
+  const standard = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
+  const halfStep = ['Eb2', 'Ab2', 'Db3', 'Gb3', 'Bb3', 'Eb4'];
+
+  it('keeps C# sharp and spells Bb, Eb, Ab, and F with flats', () => {
+    expect(scaleUsesFlats('C#', standard)).toBe(false);
+    expect(scaleUsesFlats('F#', standard)).toBe(false);
+    expect(scaleUsesFlats('G', standard)).toBe(false);
+    expect(scaleUsesFlats('A#', standard)).toBe(true);
+    expect(scaleUsesFlats('Bb', standard)).toBe(true);
+    expect(scaleUsesFlats('D#', standard)).toBe(true);
+    expect(scaleUsesFlats('Eb', standard)).toBe(true);
+    expect(scaleUsesFlats('G#', standard)).toBe(true);
+    expect(scaleUsesFlats('Ab', standard)).toBe(true);
+    expect(scaleUsesFlats('F', standard)).toBe(true);
+  });
+
+  it('lets a flat-spelled tuning force flats, including C#', () => {
+    expect(scaleUsesFlats('C#', halfStep)).toBe(true);
+    expect(scaleUsesFlats('G', halfStep)).toBe(true);
   });
 });

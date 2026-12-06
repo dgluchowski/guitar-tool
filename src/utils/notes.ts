@@ -192,6 +192,22 @@ export function spellPitchClass(note: string, flats: boolean): string {
   return (flats ? FLAT_NAMES : SHARP_NAMES)[c];
 }
 
+/**
+ * Display spelling for a key root on its own.
+ * C# stays sharp. A#, D#, and G# become Bb, Eb, and Ab.
+ */
+export function spellKeyRoot(root: string): string {
+  return spellPitchClass(root, prefersFlatKey(root) && Note.chroma(root) !== 1);
+}
+
+/**
+ * One flat/sharp choice for a scale.
+ * C# stays sharp. Bb, Eb, Ab, and F stay flat. A flat-spelled tuning still forces flats.
+ */
+export function scaleUsesFlats(root: string, tuning: string[]): boolean {
+  return tuningUsesFlats(tuning) || (prefersFlatKey(root) && Note.chroma(root) !== 1);
+}
+
 /** Note-with-octave spelled the same way as `spellPitchClass`. */
 export function spellNoteName(note: string, flats: boolean): string {
   const oct = Note.octave(note);

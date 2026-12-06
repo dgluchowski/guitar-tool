@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Chord } from 'tonal';
 import Fretboard, { type CellMarker } from './Fretboard';
-import { CHORD_QUALITIES, splitChordSymbol } from '../utils/catalog';
+import { CHORD_QUALITIES, identifyStatusCopy, openChordTarget } from '../utils/catalog';
 import { degreeLabel } from '../utils/engine';
 import { noteAtFret, spellChordSymbol, spellPitchClass, tuningUsesFlats } from '../utils/notes';
 import { playChord, stopAll } from '../utils/audio';
@@ -14,13 +14,48 @@ interface Props {
 }
 
 const KNOWN_SUFFIXES = new Set(CHORD_QUALITIES.map((q) => q.suffix));
+const OPEN_UNAVAILABLE = 'Open is unavailable because this quality is not in the chord dictionary';
 
-/** Tonal sometimes spells a major chord as "CM" or "A#M". Map those onto catalog suffixes. */
-function catalogSymbol(symbol: string): { root: string; quality: string; display: string } {
-  const split = splitChordSymbol(symbol);
-  const aliases: Record<string, string> = { M: '', maj: '', M7: 'maj7', M9: 'maj9' };
-  const quality = aliases[split.quality] ?? split.quality;
-  return { root: split.root, quality, display: `${split.root}${quality}` };
+export function IdentifyResults({
+  noteCount,
+  symbols,
+  flats,
+  onOpen,
+}: {
+  noteCount: number;
+  symbols: string[];
+  flats: boolean;
+  onOpen: (root: string, quality: string) => void;
+}) {
+  if (symbols.length === 0) {
+    return <p className="hint hint-flush">{identifyStatusCopy(noteCount)}</p>;
+  }
+  return (
+    <div className="stack-sm">
+      {symbols.map((symbol) => {
+        const chord = Chord.get(symbol);
+        const catalog = openChordTarget(symbol);
+        const formula = (chord.intervals ?? []).map((interval) => degreeLabel(interval)).join(' · ');
+        const canOpen = KNOWN_SUFFIXES.has(catalog.quality);
+        const name = spellChordSymbol(catalog.display, flats);
+        return (
+          <div key={symbol} className="toolbar">
+            <span className="strong">{name}</span>
+            <span className="mono faint">{formula || chord.intervals?.join(' ')}</span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!canOpen}
+              title={canOpen ? undefined : OPEN_UNAVAILABLE}
+              onClick={() => onOpen(catalog.root, catalog.quality)}
+            >
+              Open {name}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 export function IdentifyView({ tuning, leftHanded, numFrets, onOpenChord }: Props) {
@@ -94,32 +129,12 @@ export function IdentifyView({ tuning, leftHanded, numFrets, onOpenChord }: Prop
 
       <div className="panel stack-sm">
         <div className="panel-title">Detected chords</div>
-        {detected.length === 0 ? (
-          <p className="hint hint-flush">Select at least two notes. The lowest sounding string is the bass.</p>
-        ) : (
-          <div className="stack-sm">
-            {detected.map((symbol) => {
-              const chord = Chord.get(symbol);
-              const catalog = catalogSymbol(symbol);
-              const formula = (chord.intervals ?? []).map((interval) => degreeLabel(interval)).join(' · ');
-              const canOpen = KNOWN_SUFFIXES.has(catalog.quality);
-              return (
-                <div key={symbol} className="toolbar">
-                  <span className="strong">{spellChordSymbol(catalog.display, flats)}</span>
-                  <span className="mono faint">{formula || chord.intervals?.join(' ')}</span>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={!canOpen}
-                    onClick={() => onOpenChord(catalog.root, catalog.quality)}
-                  >
-                    Open
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <IdentifyResults
+          noteCount={sounding.length}
+          symbols={detected}
+          flats={flats}
+          onOpen={onOpenChord}
+        />
       </div>
     </div>
   );

@@ -49,6 +49,10 @@ describe('resolveNumeral', () => {
 
   it('keeps half-diminished °7 distinct from a fully diminished 7th', () => {
     expect(resolveNumeral('ii°7', 'A', 'minor')).toBe('Bm7b5');
+    expect(resolveNumeral('iio7', 'A', 'minor')).toBe('Bm7b5');
+    expect(resolveNumeral('iiø7', 'A', 'minor')).toBe('Bm7b5');
+    expect(resolveNumeral('iiø', 'A', 'minor')).toBe('Bm7b5');
+    expect(resolveNumeral('viio', 'C', 'major')).toBe('Bdim');
     expect(resolveNumeral('viidim7', 'C', 'major')).toBe('Bdim7');
   });
 
