@@ -1,3 +1,4 @@
+import { getGenre } from '../data/genres';
 import { CHORD_QUALITIES, SCALE_TYPES, canonicalRoot } from './catalog';
 import { DEFAULT_TUNING, midiOf } from './notes';
 import type { KeyMode } from './keys';
@@ -7,9 +8,13 @@ const SCALE_NAMES = new Set<string>(SCALE_TYPES);
 /** Guitar-tool tunings stay between a two-string pair and a 12-string. */
 const MIN_TUNING_STRINGS = 2;
 const MAX_TUNING_STRINGS = 12;
+/** Shared progressions longer than this are truncated. */
+const MAX_PROGRESSION_CHORDS = 32;
+const PRACTICE_TOOLS = ['tuner', 'trainer', 'ear', 'metronome'] as const;
 
 export type View = 'explore' | 'dictionary' | 'progressions' | 'genres' | 'practice';
 export type SelectionMode = 'chord' | 'scale' | 'identify';
+export type PracticeTool = (typeof PRACTICE_TOOLS)[number];
 
 /** Fret counts the neck selector offers. 15 is the default. */
 export const FRET_COUNTS = [15, 19, 22, 24] as const;
@@ -29,6 +34,12 @@ export interface AppState {
   progression: string[];
   /** Frets drawn on the neck. One of 15, 19, 22, 24. */
   numFrets: number;
+  /** Practice sub-tool. The tuner is the default. */
+  practiceTool: PracticeTool;
+  /** Genre open on the Genres tab, or null for the list. */
+  genreId: string | null;
+  /** Lesson open inside `genreId`, or null for the genre page. */
+  lessonId: string | null;
 }
 
 export const DEFAULT_STATE: AppState = {
@@ -44,6 +55,9 @@ export const DEFAULT_STATE: AppState = {
   keyMode: 'major',
   progression: ['I', 'V', 'vi', 'IV'],
   numFrets: 15,
+  practiceTool: 'tuner',
+  genreId: null,
+  lessonId: null,
 };
 
 /** Serialize state into a URL hash query string. */
@@ -60,7 +74,28 @@ export function encodeState(s: AppState): string {
   p.set('km', s.keyMode);
   p.set('p', s.progression.join('-'));
   if (s.numFrets !== 15) p.set('nf', String(s.numFrets));
+  // `pt`, `g`, and `l` are optional. They appear only for the sub-view they describe,
+  // so an Explore link keeps the tabkit keys and canonical sharp `r` / `kt`.
+  if (s.view === 'practice' && s.practiceTool !== 'tuner') p.set('pt', s.practiceTool);
+  if (s.view === 'genres' && s.genreId) {
+    p.set('g', s.genreId);
+    if (s.lessonId) p.set('l', s.lessonId);
+  }
   return p.toString();
+}
+
+function practiceToolFromHash(value: string | null): PracticeTool | undefined {
+  return PRACTICE_TOOLS.find((tool) => tool === value);
+}
+
+function progressionFromHash(value: string | null): string[] | undefined {
+  if (!value) return undefined;
+  const tokens = value
+    .split('-')
+    .map((token) => token.trim())
+    .filter(Boolean)
+    .slice(0, MAX_PROGRESSION_CHORDS);
+  return tokens.length > 0 ? tokens : undefined;
 }
 
 /** Parse a URL hash query string into a partial state (tolerant of missing keys). */
@@ -80,10 +115,13 @@ export function decodeState(hash: string): Partial<AppState> {
       strings.every((note) => midiOf(note) != null);
     if (playable) {
       out.tuning = strings;
-      // leave `custom` unset — TuningSelector auto-detects presets vs custom
+      // A decoded tuning closes the custom editor. TuningSelector still matches presets.
+      out.custom = false;
     }
   }
-  if (p.get('lh') === '1') out.leftHanded = true;
+  const lh = p.get('lh');
+  if (lh === '1') out.leftHanded = true;
+  else if (lh === '0') out.leftHanded = false;
   const m = p.get('m');
   if (m === 'chord' || m === 'scale' || m === 'identify') out.mode = m;
   const root = p.get('r');
@@ -102,9 +140,62 @@ export function decodeState(hash: string): Partial<AppState> {
   }
   const km = p.get('km');
   if (km === 'major' || km === 'minor') out.keyMode = km;
-  const prog = p.get('p');
-  if (prog) out.progression = prog.split('-').filter(Boolean);
+  const progression = progressionFromHash(p.get('p'));
+  if (progression) out.progression = progression;
   const nf = Number(p.get('nf'));
   if (nf === 15 || nf === 19 || nf === 22 || nf === 24) out.numFrets = nf;
+  const practiceTool = practiceToolFromHash(p.get('pt'));
+  if (practiceTool) out.practiceTool = practiceTool;
+  const genreKey = p.get('g');
+  const genre = genreKey ? getGenre(genreKey) : undefined;
+  if (genre) {
+    out.genreId = genre.id;
+    const lessonId = p.get('l');
+    if (lessonId && genre.lessons.some((lesson) => lesson.id === lessonId)) out.lessonId = lessonId;
+  }
   return out;
+}
+
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
+function statesEqual(a: AppState, b: AppState): boolean {
+  return (
+    a.view === b.view &&
+    a.custom === b.custom &&
+    a.leftHanded === b.leftHanded &&
+    a.mode === b.mode &&
+    a.root === b.root &&
+    a.quality === b.quality &&
+    a.scaleType === b.scaleType &&
+    a.keyTonic === b.keyTonic &&
+    a.keyMode === b.keyMode &&
+    a.numFrets === b.numFrets &&
+    a.practiceTool === b.practiceTool &&
+    a.genreId === b.genreId &&
+    a.lessonId === b.lessonId &&
+    sameList(a.tuning, b.tuning) &&
+    sameList(a.progression, b.progression)
+  );
+}
+
+/**
+ * Apply a pasted or navigated hash to the session already on screen.
+ * A full app link (the hash contains `v`) treats omitted `lh`, `nf`, `pt`, `g`, and `l`
+ * as the defaults. A fragment without `v`, such as `#r=G`, patches only the keys it carries.
+ */
+export function mergeHashState(current: AppState, hash: string): AppState {
+  const raw = hash.startsWith('#') ? hash.slice(1) : hash;
+  const params = new URLSearchParams(raw);
+  const decoded = decodeState(raw);
+  const next: AppState = { ...current, ...decoded };
+  if (params.has('v')) {
+    if (decoded.leftHanded === undefined) next.leftHanded = DEFAULT_STATE.leftHanded;
+    if (decoded.numFrets === undefined) next.numFrets = DEFAULT_STATE.numFrets;
+    if (decoded.practiceTool === undefined) next.practiceTool = DEFAULT_STATE.practiceTool;
+    if (decoded.genreId === undefined) next.genreId = DEFAULT_STATE.genreId;
+    if (decoded.lessonId === undefined) next.lessonId = DEFAULT_STATE.lessonId;
+  }
+  return statesEqual(current, next) ? current : next;
 }

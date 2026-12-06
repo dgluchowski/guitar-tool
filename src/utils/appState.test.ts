@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeState, encodeState, DEFAULT_STATE } from './appState';
+import { decodeState, encodeState, mergeHashState, DEFAULT_STATE } from './appState';
 
 describe('decodeState', () => {
   it('spells flat roots and key tonics with sharps', () => {
@@ -62,6 +62,7 @@ describe('decodeState', () => {
     expect(decoded).toEqual({
       view: 'explore',
       tuning: ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'],
+      custom: false,
       leftHanded: true,
       mode: 'chord',
       root: 'A#',
@@ -77,5 +78,166 @@ describe('decodeState', () => {
     expect(again).toEqual(decoded);
     expect(again.root).toBe('A#');
     expect(again.keyTonic).toBe('A#');
+  });
+
+  it('reads lh=0 as right-handed and ignores other lh values', () => {
+    expect(decodeState('#lh=0').leftHanded).toBe(false);
+    expect(decodeState('#lh=1').leftHanded).toBe(true);
+    expect(decodeState('#lh=2').leftHanded).toBeUndefined();
+    expect(mergeHashState({ ...DEFAULT_STATE, leftHanded: true }, '#lh=0').leftHanded).toBe(false);
+  });
+
+  it('trims progression tokens, caps them at 32, and ignores an empty result', () => {
+    expect(decodeState('#p=%20I%20-%20V%20-%20vi%20-%20IV%20').progression).toEqual(['I', 'V', 'vi', 'IV']);
+    expect(decodeState('#p=I--V').progression).toEqual(['I', 'V']);
+    expect(decodeState('#p=---').progression).toBeUndefined();
+    expect(decodeState('#p=%20-%20').progression).toBeUndefined();
+    expect(decodeState('#p=').progression).toBeUndefined();
+    const many = Array.from({ length: 40 }, (_, i) => `v${i + 1}`);
+    expect(decodeState(`#p=${many.join('-')}`).progression).toEqual(many.slice(0, 32));
+    expect(mergeHashState({ ...DEFAULT_STATE, progression: ['ii', 'V'] }, '#p=---').progression).toEqual(['ii', 'V']);
+  });
+
+  it('clears the custom tuning editor when a tuning decodes', () => {
+    expect(decodeState('#t=E2,A2,D3,G3,B3,E4').custom).toBe(false);
+    expect(decodeState('#t=E2').custom).toBeUndefined();
+    expect(decodeState('#t=H2,Q9').custom).toBeUndefined();
+    const current = { ...DEFAULT_STATE, custom: true };
+    expect(mergeHashState(current, '#t=D2,A2,D3,G3,B3,E4').custom).toBe(false);
+    expect(mergeHashState(current, '#r=G').custom).toBe(true);
+  });
+
+  it('round-trips practice tools and genre lessons, and rejects unknown ones', () => {
+    const practice = encodeState({ ...DEFAULT_STATE, view: 'practice', practiceTool: 'metronome' });
+    expect(new URLSearchParams(practice).get('pt')).toBe('metronome');
+    expect(decodeState(practice).practiceTool).toBe('metronome');
+    expect(new URLSearchParams(encodeState({ ...DEFAULT_STATE, view: 'practice', practiceTool: 'tuner' })).has('pt')).toBe(
+      false,
+    );
+
+    const lesson = encodeState({ ...DEFAULT_STATE, view: 'genres', genreId: 'jazz', lessonId: 'jazz-2' });
+    const lessonParams = new URLSearchParams(lesson);
+    expect(lessonParams.get('g')).toBe('jazz');
+    expect(lessonParams.get('l')).toBe('jazz-2');
+    expect(decodeState(lesson)).toMatchObject({ view: 'genres', genreId: 'jazz', lessonId: 'jazz-2' });
+
+    expect(decodeState('#pt=ear').practiceTool).toBe('ear');
+    expect(decodeState('#pt=tuner').practiceTool).toBe('tuner');
+    expect(decodeState('#pt=banjo').practiceTool).toBeUndefined();
+    expect(decodeState('#g=no-such-genre').genreId).toBeUndefined();
+    expect(decodeState('#g=no-such-genre&l=jazz-2').lessonId).toBeUndefined();
+    expect(decodeState('#l=jazz-2').lessonId).toBeUndefined();
+    expect(decodeState('#g=jazz&l=blues-1').genreId).toBe('jazz');
+    expect(decodeState('#g=jazz&l=blues-1').lessonId).toBeUndefined();
+    expect(decodeState('#g=jazz&l=jazz-2')).toMatchObject({ genreId: 'jazz', lessonId: 'jazz-2' });
+  });
+
+  it('keeps optional keys off explore links and keeps tabkit roots sharp', () => {
+    const params = new URLSearchParams(
+      encodeState({
+        ...DEFAULT_STATE,
+        view: 'explore',
+        practiceTool: 'metronome',
+        genreId: 'jazz',
+        lessonId: 'jazz-2',
+        root: 'A#',
+        keyTonic: 'D#',
+      }),
+    );
+    expect(params.get('r')).toBe('A#');
+    expect(params.get('kt')).toBe('D#');
+    expect(params.has('pt')).toBe(false);
+    expect(params.has('g')).toBe(false);
+    expect(params.has('l')).toBe(false);
+    expect(params.has('lh')).toBe(false);
+    expect(params.has('nf')).toBe(false);
+    const defaults = new URLSearchParams(encodeState(DEFAULT_STATE));
+    expect(defaults.get('v')).toBe('explore');
+    expect(defaults.get('r')).toBe('C');
+    expect(defaults.get('kt')).toBe('C');
+    expect(defaults.has('pt')).toBe(false);
+    expect(defaults.has('g')).toBe(false);
+    expect(defaults.has('l')).toBe(false);
+  });
+});
+
+describe('mergeHashState', () => {
+  it('resets omitted handedness and fret count when a full link replaces the session', () => {
+    const current = { ...DEFAULT_STATE, leftHanded: true, numFrets: 24 };
+    const full = encodeState(DEFAULT_STATE);
+    const fullParams = new URLSearchParams(full);
+    expect(fullParams.has('v')).toBe(true);
+    expect(fullParams.has('lh')).toBe(false);
+    expect(fullParams.has('nf')).toBe(false);
+
+    const next = mergeHashState(current, `#${full}`);
+    expect(next.leftHanded).toBe(false);
+    expect(next.numFrets).toBe(15);
+
+    const partial = mergeHashState(current, '#r=G');
+    expect(partial.leftHanded).toBe(true);
+    expect(partial.numFrets).toBe(24);
+    expect(partial.root).toBe('G');
+  });
+
+  it('treats omitted practice, genre, and lesson keys on a full link as defaults', () => {
+    const current = {
+      ...DEFAULT_STATE,
+      view: 'practice' as const,
+      practiceTool: 'metronome' as const,
+      genreId: 'jazz',
+      lessonId: 'jazz-2',
+      leftHanded: true,
+      numFrets: 24,
+    };
+    const tuner = encodeState({ ...DEFAULT_STATE, view: 'practice', practiceTool: 'tuner' });
+    expect(new URLSearchParams(tuner).has('pt')).toBe(false);
+    const tuned = mergeHashState(current, tuner);
+    expect(tuned.view).toBe('practice');
+    expect(tuned.practiceTool).toBe('tuner');
+    expect(tuned.genreId).toBeNull();
+    expect(tuned.lessonId).toBeNull();
+    expect(tuned.leftHanded).toBe(false);
+    expect(tuned.numFrets).toBe(15);
+
+    const stayed = mergeHashState(current, '#r=G');
+    expect(stayed.practiceTool).toBe('metronome');
+    expect(stayed.genreId).toBe('jazz');
+    expect(stayed.lessonId).toBe('jazz-2');
+    expect(stayed.leftHanded).toBe(true);
+    expect(stayed.numFrets).toBe(24);
+
+    const lesson = encodeState({ ...DEFAULT_STATE, view: 'genres', genreId: 'jazz', lessonId: 'jazz-2' });
+    const opened = mergeHashState(DEFAULT_STATE, lesson);
+    expect(opened.view).toBe('genres');
+    expect(opened.genreId).toBe('jazz');
+    expect(opened.lessonId).toBe('jazz-2');
+
+    const genrePage = encodeState({ ...DEFAULT_STATE, view: 'genres', genreId: 'jazz', lessonId: null });
+    const clearedLesson = mergeHashState(
+      { ...DEFAULT_STATE, view: 'genres', genreId: 'jazz', lessonId: 'jazz-2' },
+      genrePage,
+    );
+    expect(clearedLesson.genreId).toBe('jazz');
+    expect(clearedLesson.lessonId).toBeNull();
+  });
+
+  it('closes the custom editor when a full link repeats the current tuning', () => {
+    const current = { ...DEFAULT_STATE, custom: true };
+    const next = mergeHashState(current, encodeState(current));
+    expect(next.custom).toBe(false);
+    expect(next).not.toBe(current);
+  });
+
+  it('keeps the same state object when the hash changes nothing', () => {
+    const current = { ...DEFAULT_STATE };
+    expect(mergeHashState(current, `#${encodeState(current)}`)).toBe(current);
+  });
+
+  it('accepts an explicit lh=0 on a full link and still defaults an omitted fret count', () => {
+    const next = mergeHashState({ ...DEFAULT_STATE, leftHanded: true, numFrets: 24 }, '#v=explore&lh=0');
+    expect(next.leftHanded).toBe(false);
+    expect(next.numFrets).toBe(15);
+    expect(next.view).toBe('explore');
   });
 });

@@ -9,6 +9,10 @@ interface Props {
   tuning: string[];
   leftHanded: boolean;
   numFrets: number;
+  genreId: string | null;
+  lessonId: string | null;
+  onGenreChange: (genreId: string | null) => void;
+  onLessonChange: (lessonId: string | null) => void;
   /** Apply a tuning from a lesson/genre to the whole app. */
   onUseTuning: (strings: string[], name: string) => void;
   /** Open a chord on the Explore fretboard. */
@@ -23,14 +27,15 @@ export function Genres({
   tuning,
   leftHanded,
   numFrets,
+  genreId,
+  lessonId,
+  onGenreChange,
+  onLessonChange,
   onUseTuning,
   onOpenChord,
   onOpenScale,
   onOpenProgression,
 }: Props) {
-  const [genreId, setGenreId] = useState<string | null>(null);
-  const [lessonId, setLessonId] = useState<string | null>(null);
-
   const genre = useMemo(() => (genreId ? getGenre(genreId) : undefined), [genreId]);
   const lesson = useMemo(
     () => (genre && lessonId ? genre.lessons.find((l) => l.id === lessonId) : undefined),
@@ -38,7 +43,14 @@ export function Genres({
   );
 
   if (!genre) {
-    return <GenreList onSelect={(id) => { setGenreId(id); setLessonId(null); }} />;
+    return (
+      <GenreList
+        onSelect={(id) => {
+          onGenreChange(id);
+          onLessonChange(null);
+        }}
+      />
+    );
   }
 
   if (lesson) {
@@ -50,21 +62,24 @@ export function Genres({
         leftHanded={leftHanded}
         numFrets={numFrets}
         onUseTuning={onUseTuning}
-        onOpenLesson={setLessonId}
-        onBack={() => setLessonId(null)}
+        onOpenLesson={onLessonChange}
+        onBack={() => onLessonChange(null)}
       />
     );
   }
 
   return (
-      <GenreDetail
+    <GenreDetail
       genre={genre}
       onUseTuning={onUseTuning}
       onOpenChord={onOpenChord}
       onOpenScale={onOpenScale}
       onOpenProgression={onOpenProgression}
-      onOpenLesson={setLessonId}
-      onBack={() => setGenreId(null)}
+      onOpenLesson={onLessonChange}
+      onBack={() => {
+        onGenreChange(null);
+        onLessonChange(null);
+      }}
     />
   );
 }
