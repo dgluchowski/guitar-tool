@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import ChordView from './ChordView';
 import { ROOTS, CHORD_QUALITIES, rootOptionLabel, splitChordSymbol } from '../utils/catalog';
 import { diatonicChords, type KeyMode } from '../utils/keys';
-import { notesForChord, voicePitchClasses } from '../utils/engine';
+import { notesForDictionaryPlayback, showDictionaryStop } from '../utils/dictionaryPlayback';
 import { playChord, stopAll } from '../utils/audio';
 import { Note } from 'tonal';
 import { prefersFlatKey, spellKeyRoot, spellPitchClass } from '../utils/notes';
@@ -52,12 +52,12 @@ export function Dictionary({
 
   const select = (symbol: string) => {
     onSelectChord(symbol);
-    const set = notesForChord(symbol);
-    if (!set.pitches.length) return;
+    const notes = notesForDictionaryPlayback(symbol, tuning);
+    if (!notes.length) return;
     // "One at a time" cuts the previous chord; otherwise chords layer so you can
     // hear how they sound together.
     if (oneAtATime) stopAll();
-    playChord(voicePitchClasses(set.pitches.map((p) => p.pc)));
+    void playChord(notes);
   };
 
   return (
@@ -102,6 +102,11 @@ export function Dictionary({
           <input type="checkbox" checked={oneAtATime} onChange={(e) => setOneAtATime(e.target.checked)} />
           One chord at a time
         </label>
+        {showDictionaryStop(oneAtATime) && (
+          <button type="button" className="btn btn-danger" onClick={() => stopAll()}>
+            ■ Stop
+          </button>
+        )}
       </div>
 
       {filterByKey ? (

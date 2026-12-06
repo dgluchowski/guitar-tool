@@ -5,6 +5,8 @@ import { resolveProgression, type KeyMode } from '../utils/keys';
 import { notesForChord, selectProgressionVoicings, voicePitchClasses, type NeckZoneChoice } from '../utils/engine';
 import { noteAtFret } from '../utils/notes';
 import { playProgression, stopAll } from '../utils/audio';
+import { progressionPlaybackKey } from '../utils/playbackKey';
+import TempoControl from './TempoControl';
 
 interface Props {
   tuning: string[];
@@ -42,6 +44,8 @@ export function Progressions({
 }: Props) {
   const [bpm, setBpm] = useState(90);
   const [loop, setLoop] = useState(false);
+  const bpmRef = useRef(bpm);
+  const loopRef = useRef(loop);
   const [playingIndex, setPlayingIndex] = useState(-1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [pinnedIndex, setPinnedIndex] = useState<number | null>(null);
@@ -71,7 +75,8 @@ export function Progressions({
   // Stop a running progression when the notes it was scheduled with change.
   // The flag is cleared during render (same pattern as a changed chord resetting
   // its voicing) and the effect performs the actual stop, only while playing.
-  const playbackSettings = `${keyTonic}|${keyMode}|${neck}|${bpm}|${tuning.join(',')}|${progression.join('\u0001')}`;
+  // Tempo stays out of this key. Dragging BPM must not stop a progression that is already playing.
+  const playbackSettings = progressionPlaybackKey({ keyTonic, keyMode, neck, tuning, progression });
   const [trackedPlayback, setTrackedPlayback] = useState(playbackSettings);
   const isPlayingRef = useRef(isPlaying);
   useEffect(() => {
@@ -106,9 +111,9 @@ export function Progressions({
     if (!steps.length) return;
     setIsPlaying(true);
     await playProgression(steps, {
-      bpm,
+      getBpm: () => bpmRef.current,
       beatsPerChord: 4,
-      loop,
+      getLoop: () => loopRef.current,
       onStep: (i) => {
         setPlayingIndex(i);
         if (i === -1) setIsPlaying(false);
@@ -131,6 +136,16 @@ export function Progressions({
     if (!symbol) return;
     setPinnedIndex(index);
     onSelectChord(symbol);
+  };
+
+  const setTempo = (next: number) => {
+    bpmRef.current = next;
+    setBpm(next);
+  };
+
+  const setLooping = (next: boolean) => {
+    loopRef.current = next;
+    setLoop(next);
   };
 
   const editNumeral = (i: number, value: string) => {
@@ -199,14 +214,10 @@ export function Progressions({
           </select>
         </label>
 
-        <label className="field-inline">
-          Tempo
-          <input type="range" min={40} max={200} value={bpm} onChange={(e) => setBpm(Number(e.target.value))} />
-          <span className="mono bpm">{bpm} bpm</span>
-        </label>
+        <TempoControl value={bpm} min={40} max={200} onChange={setTempo} />
 
         <label className="check">
-          <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />
+          <input type="checkbox" checked={loop} onChange={(e) => setLooping(e.target.checked)} />
           Loop
         </label>
 
@@ -235,6 +246,16 @@ export function Progressions({
               <button type="button" onClick={() => showStep(i)} className="link" disabled={!chords[i]}>
                 {chords[i] || '?'}
               </button>
+              {progression.length > 1 && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  aria-label={`Remove chord ${i + 1}`}
+                  onClick={() => onProgressionChange(progression.filter((_, index) => index !== i))}
+                >
+                  ×
+                </button>
+              )}
             </div>
           ))}
           <button type="button" onClick={() => onProgressionChange([...progression, 'I'])} className="btn">
@@ -246,6 +267,11 @@ export function Progressions({
             </button>
           )}
         </div>
+        {chords.some((chord) => chord === '') && (
+          <p className="hint" role="status">
+            A ? means that numeral is not recognized. Try I, ii, V7, vii°, bVII, ii°7, or viidim7.
+          </p>
+        )}
         <p className="hint">
           Edit numerals (e.g. I, ii, V7, vii°, bVII). vii° is a diminished triad, iiø7 and ii°7 are
           half-diminished (m7b5), and viidim7 is fully diminished (dim7). Click a chord name to show it on the

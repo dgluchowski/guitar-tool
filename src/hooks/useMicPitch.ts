@@ -5,6 +5,31 @@ import { frequencyToNote, type DetectedNote } from '../utils/notes';
 /** How many recent frames to median-filter, to reject single-frame octave/noise spikes. */
 const MEDIAN_WINDOW = 5;
 
+/** 35 Hz sits under a slightly flat 8-string low E (E1 = 41.2 Hz). */
+export const DEFAULT_MIN_FREQ = 35;
+/**
+ * High enough for fret 24 on a high E (E6 ≈ 1318.5 Hz) and a 7-string high A
+ * at the top of the neck (A6 = 1760 Hz). 1200 Hz dropped both.
+ */
+export const DEFAULT_MAX_FREQ = 1800;
+
+const MIC_ERROR_TEXT: Record<string, string> = {
+  NotAllowedError: 'Microphone access was denied. Allow mic access in your browser to use this feature.',
+  NotFoundError: 'No microphone was found. Connect a mic or audio interface and try again.',
+  NotReadableError: 'Your microphone is in use by another app. Close other audio apps and try again.',
+  SecurityError: 'Microphone access requires HTTPS or localhost.',
+};
+
+/** User-facing copy for a getUserMedia failure. Unknown errors keep their message. */
+export function micErrorMessage(err: unknown): string {
+  if (err instanceof DOMException) {
+    const known = MIC_ERROR_TEXT[err.name];
+    if (known) return known;
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return 'Could not start the microphone.';
+}
+
 export type MicStatus = 'idle' | 'starting' | 'listening' | 'error';
 
 export interface MicPitchState {
@@ -39,8 +64,13 @@ interface Options {
  * and exposes the latest detected note. Always cleans up the mic on unmount.
  */
 export function useMicPitch(options: Options = {}): MicPitchState {
-  // 35 Hz sits under a slightly flat 8-string low E (E1 = 41.2 Hz, F#1 = 46.3 Hz, A1 = 55 Hz).
-  const { minClarity = 0.9, minFreq = 35, maxFreq = 1200, holdMs = 0, gain = 1 } = options;
+  const {
+    minClarity = 0.9,
+    minFreq = DEFAULT_MIN_FREQ,
+    maxFreq = DEFAULT_MAX_FREQ,
+    holdMs = 0,
+    gain = 1,
+  } = options;
   const [status, setStatus] = useState<MicStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<DetectedNote | null>(null);
@@ -106,13 +136,7 @@ export function useMicPitch(options: Options = {}): MicPitchState {
       .catch((err: unknown) => {
         if (session !== sessionRef.current) return;
         startingRef.current = false;
-        const message =
-          err instanceof DOMException && err.name === 'NotAllowedError'
-            ? 'Microphone access was denied. Allow mic access in your browser to use this feature.'
-            : err instanceof Error
-              ? err.message
-              : 'Could not start the microphone.';
-        setError(message);
+        setError(micErrorMessage(err));
         setStatus('error');
       });
   }, [gain, minClarity, minFreq, maxFreq, holdMs]);

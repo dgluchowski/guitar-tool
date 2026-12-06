@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import ChordView from './ChordView';
 import ScaleView from './ScaleView';
 import ProgressionPlayer from './ProgressionPlayer';
+import type { ChordShape } from '../utils/engine';
 import { GENRES, getGenre, type Genre, type Lesson, type LessonContent } from '../data/genres';
 import type { KeyMode } from '../utils/keys';
 
@@ -275,6 +276,7 @@ function LessonView({ genre, lesson, tuning, leftHanded, numFrets, onUseTuning, 
       </div>
 
       <LessonContentView
+        lessonId={lesson.id}
         content={lesson.content}
         tuning={tuning}
         leftHanded={leftHanded}
@@ -295,12 +297,14 @@ function LessonView({ genre, lesson, tuning, leftHanded, numFrets, onUseTuning, 
 }
 
 function LessonContentView({
+  lessonId,
   content,
   tuning,
   leftHanded,
   numFrets,
   onUseTuning,
 }: {
+  lessonId: string;
   content: LessonContent;
   tuning: string[];
   leftHanded: boolean;
@@ -323,6 +327,7 @@ function LessonContentView({
     case 'progression':
       return (
         <ProgressionLesson
+          key={lessonId}
           content={content}
           tuning={tuning}
           leftHanded={leftHanded}
@@ -364,6 +369,7 @@ function ProgressionLesson({
   numFrets: number;
 }) {
   const [selectedChord, setSelectedChord] = useState<string | null>(null);
+  const [activeShape, setActiveShape] = useState<ChordShape | null>(null);
   return (
     <div className="stack">
       <div className="panel">
@@ -373,11 +379,21 @@ function ProgressionLesson({
           keyMode={content.keyMode}
           tuning={tuning}
           numFrets={numFrets}
-          onSelectChord={setSelectedChord}
+          onSelectChord={(symbol, shape) => {
+            setSelectedChord(symbol);
+            setActiveShape(shape);
+          }}
         />
       </div>
       {selectedChord && (
-        <ChordView chordSymbol={selectedChord} tuning={tuning} leftHanded={leftHanded} numFrets={numFrets} />
+        <ChordView
+          chordSymbol={selectedChord}
+          tuning={tuning}
+          leftHanded={leftHanded}
+          numFrets={numFrets}
+          overrideShape={activeShape}
+          onOverrideClear={() => setActiveShape(null)}
+        />
       )}
     </div>
   );

@@ -2,14 +2,12 @@ import { useMemo, useState } from 'react';
 import { useMicPitch } from '../hooks/useMicPitch';
 import { playChord, stopAll } from '../utils/audio';
 import { midiOf, noteToFrequency, spellPitchClass, tuningUsesFlats } from '../utils/notes';
+import { IN_TUNE_CENTS, METER_CENTS, needlePercent, pitchStatus } from '../utils/tunerReadout';
 
 interface Props {
   /** Current tuning's open-string notes, low → high (e.g. ["E2",...]). */
   tuning: string[];
 }
-
-/** |cents| within this band counts as "in tune". */
-const IN_TUNE_CENTS = 5;
 
 const pcOf = (note: string) => note.replace(/-?\d+$/, '');
 const octOf = (note: string) => note.match(/-?\d+$/)?.[0] ?? '';
@@ -52,29 +50,56 @@ export function Tuner({ tuning }: Props) {
   let bigOct = '';
   let cents = 0;
   let hasReading = false;
+  let inTune = false;
+  let offScale = false;
+  let needleCents = 0;
+  let message = '';
 
   if (targetNote) {
-    // Locked: always compare to this one string, folding octave errors away so
-    // the reading stays stable on that note instead of jumping around.
+    // Locked: compare to this exact pitch. An octave error is not "in tune".
     bigPc = pcOf(targetNote);
     bigOct = octOf(targetNote);
-    const tf = noteToFrequency(targetNote);
-    if (note && tf) {
-      let semis = 12 * Math.log2(note.freq / tf);
-      semis -= 12 * Math.round(semis / 12); // fold to nearest octave → [-6, +6] semitones
-      cents = Math.round(semis * 100);
-      hasReading = true;
+    if (note) {
+      const status = pitchStatus(note.freq, noteToFrequency(targetNote) ?? 0);
+      if (status) {
+        cents = status.cents;
+        inTune = status.inTune;
+        offScale = status.offScale;
+        needleCents = status.needleCents;
+        message = status.message;
+        hasReading = true;
+      }
     }
   } else if (note) {
     bigPc = spellPitchClass(note.pc, flats);
     bigOct = String(note.octave);
     cents = note.cents;
     hasReading = true;
+    inTune = Math.abs(cents) <= IN_TUNE_CENTS;
+    offScale = Math.abs(cents) > METER_CENTS;
+    needleCents = Math.max(-METER_CENTS, Math.min(METER_CENTS, cents));
+    message = inTune
+      ? 'In tune ✓'
+      : offScale
+        ? cents > 0
+          ? 'Off scale — too sharp, tune down ↓'
+          : 'Off scale — too flat, tune up ↑'
+        : cents > 0
+          ? 'Too sharp — tune down ↓'
+          : 'Too flat — tune up ↑';
   }
 
-  const inTune = hasReading && Math.abs(cents) <= IN_TUNE_CENTS;
-  const needlePct = Math.max(0, Math.min(100, ((cents + 50) / 100) * 100));
+  const needlePct = needlePercent(needleCents);
   const highlightIdx = lockedIdx ?? nearestIdx;
+  // Auto mode plays the nearest open string, or the thinnest string before a note is heard.
+  const referenceNote =
+    targetNote ?? (nearestIdx != null ? tuning[nearestIdx] : tuning[tuning.length - 1] ?? null);
+
+  const playReference = () => {
+    if (!referenceNote) return;
+    stopAll();
+    void playChord([referenceNote], '2n');
+  };
 
   return (
     <div className="stack">
@@ -100,16 +125,9 @@ export function Tuner({ tuning }: Props) {
           />
           <span className="mono bpm">{gain}×</span>
         </label>
-        {targetNote && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              stopAll();
-              void playChord([targetNote], '2n');
-            }}
-          >
-            ▶ Play tone
+        {referenceNote && (
+          <button type="button" className="btn" onClick={playReference}>
+            ▶ Play {referenceNote}
           </button>
         )}
       </div>
@@ -133,13 +151,25 @@ export function Tuner({ tuning }: Props) {
               {bigOct && <span className="faint" style={{ fontSize: '0.42em' }}>{bigOct}</span>}
             </div>
             <div className="muted" style={{ minHeight: '1.25rem' }}>
-              {hasReading ? `${cents > 0 ? '+' : ''}${cents} cents` : listening ? 'Listening…' : 'Mic off'}
+              {hasReading
+                ? `${cents > 0 ? '+' : ''}${cents} cents${offScale ? ' (needle off scale)' : ''}`
+                : listening
+                  ? 'Listening…'
+                  : 'Mic off'}
             </div>
           </div>
 
-          {/* Cents meter */}
+          {/* Cents meter. The needle pins at ±50; the live text says when that pin is a lie. */}
           <div style={{ width: 'min(100%, 28rem)' }}>
-            <div className="meter">
+            <div
+              className="meter"
+              role="meter"
+              aria-label="Pitch offset in cents"
+              aria-valuemin={-METER_CENTS}
+              aria-valuemax={METER_CENTS}
+              aria-valuenow={hasReading ? needleCents : 0}
+              aria-valuetext={hasReading ? message : listening ? 'Listening' : 'Microphone off'}
+            >
               {/* in-tune band (±5 cents) — dot is green exactly when it's inside this band */}
               <div className="meter-band" />
               <div className="meter-center" />
@@ -154,14 +184,8 @@ export function Tuner({ tuning }: Props) {
             </div>
           </div>
 
-          <div style={{ minHeight: '1.5rem' }}>
-            {hasReading ? (
-              inTune ? (
-                <span className="ok-text">In tune ✓</span>
-              ) : (
-                <span>{cents > 0 ? 'Too sharp — tune down ↓' : 'Too flat — tune up ↑'}</span>
-              )
-            ) : null}
+          <div style={{ minHeight: '1.5rem' }} aria-live="polite">
+            {hasReading ? <span className={inTune ? 'ok-text' : undefined}>{message}</span> : null}
           </div>
         </div>
       </div>
