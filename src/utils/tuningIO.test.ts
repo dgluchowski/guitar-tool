@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Note } from 'tonal';
-import { parseTuningText, tuningToText } from './tuningIO';
+import { noteWithOctave, parseTuningText, pitchChoices, tuningToText } from './tuningIO';
 import { TUNINGS } from './notes';
 
 describe('tuning import/export', () => {
@@ -42,6 +42,24 @@ describe('tuning import/export', () => {
     expect(parseTuningText('E2')).toBeNull(); // need at least two strings
     expect(parseTuningText('E A D G')).toBeNull(); // missing octaves
     expect(parseTuningText('banana E2')).toBeNull();
+  });
+
+  it('keeps a flat accidental when only the octave changes', () => {
+    expect(noteWithOctave('Eb3', 2)).toBe('Eb2');
+    expect(noteWithOctave('Db2', 4)).toBe('Db4');
+    expect(noteWithOctave('Gb3', 5)).toBe('Gb5');
+    expect(noteWithOctave('F#3', 1)).toBe('F#1');
+    expect(noteWithOctave('Eb3', Number.NaN)).toBeNull();
+  });
+
+  it('puts the written accidental in the pitch dropdown slot', () => {
+    const sharps = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const flats = pitchChoices('Eb3', sharps);
+    expect(flats).toContain('Eb');
+    expect(flats).not.toContain('D#');
+    expect(pitchChoices('F#4', sharps)).toContain('F#');
+    expect(pitchChoices('F#4', sharps)).not.toContain('Gb');
+    expect(flats).toHaveLength(sharps.length);
   });
 
   it('round-trips every preset tuning, spelling included', () => {

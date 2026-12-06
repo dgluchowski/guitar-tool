@@ -138,6 +138,9 @@ export default function App() {
 
   return (
     <div className="app-bg">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <div className="app-shell">
         {updateReady && (
           <UpdateBanner onReload={() => window.location.reload()} onDismiss={() => setUpdateReady(false)} />
@@ -221,7 +224,7 @@ export default function App() {
           ))}
         </nav>
 
-        <main>
+        <main id="main-content" tabIndex={-1}>
         <ViewErrorBoundary view={state.view}>
         <Suspense fallback={<div className="loading">Loading…</div>}>
         {state.view === 'explore' && (

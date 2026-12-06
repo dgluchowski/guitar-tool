@@ -26,7 +26,7 @@ export function Explore({ mode, root, quality, scaleType, tuning, leftHanded, nu
   return (
     <div className="stack">
       <div className="panel control-row">
-        <div className="seg">
+        <div className="seg" role="group" aria-label="Explore mode">
           {(['chord', 'scale', 'identify'] as const).map((m) => (
             <button key={m} type="button" onClick={() => onChange({ mode: m })} aria-pressed={mode === m}>
               {m}

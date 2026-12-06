@@ -162,6 +162,39 @@ select {
   stroke-width: 2.5px;
 }
 
+.skip-link {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link:focus {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 30;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  background: var(--accent-button);
+  color: var(--accent-ink);
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow-md);
+}
+
 .app-bg {
   min-height: 100%;
   color: var(--ink);
@@ -334,9 +367,42 @@ select {
 }
 
 .string-index {
-  width: 1rem;
+  min-width: 1.15rem;
   color: var(--ink-tertiary);
   font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.tuning-disclosure {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  text-align: left;
+}
+
+.tuning-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.tuning-summary .mono {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tuning-disclosure-action {
+  flex: none;
+  color: var(--accent-text);
+  font-size: 0.82rem;
+  font-weight: 700;
 }
 
 .mono {
@@ -802,6 +868,18 @@ input[type="range"] {
   height: auto;
 }
 
+.fretboard-scroll.is-scroll-left {
+  mask-image: linear-gradient(to right, transparent, #000 1.75rem);
+}
+
+.fretboard-scroll.is-scroll-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent);
+}
+
+.fretboard-scroll.is-scroll-left.is-scroll-right {
+  mask-image: linear-gradient(to right, transparent, #000 1.75rem, #000 calc(100% - 1.75rem), transparent);
+}
+
 .card-grid {
   display: grid;
   gap: var(--space-3);
@@ -1205,8 +1283,13 @@ input[type="range"] {
 
   .control-row {
     display: grid;
-    grid-template-columns: 1fr;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+  }
+
+  .control-row > .seg,
+  .control-row > .btn {
+    grid-column: 1 / -1;
   }
 
   .control-row .control,
@@ -1235,8 +1318,8 @@ input[type="range"] {
     width: 100%;
   }
 
-  .fretboard-scroll {
-    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 1.75rem), transparent);
+  .dict-cell {
+    min-height: 2.5rem;
   }
 
   .hero-card {
