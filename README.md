@@ -57,7 +57,7 @@ npm run preview   # serve the production build
 ```
 src/
   App.tsx           tabs, theme, handedness, and the shareable URL
-  main.tsx          entry, plus a reload when an updated service worker takes over
+  main.tsx          entry; dispatches gt-sw-update when an updated service worker takes over so App can show a reload banner
   index.css         Tailwind and a few global styles
   components/       fretboard and the Explore, Dictionary, Progressions, Genres, and Practice views
   hooks/            microphone pitch hook
