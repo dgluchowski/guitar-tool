@@ -8,6 +8,17 @@ export interface ScalePosition {
   range: [number, number];
 }
 
+/** Whole neck stays unlabeled. Every box and 3NPS window shows its fret range. */
+export function positionOptionLabel(position: ScalePosition): string {
+  if (position.id === 'neck') return position.label;
+  return `${position.label} (${position.range[0]}–${position.range[1]})`;
+}
+
+/** Null means no chord filter, so every scale tone stays active. */
+export function scaleToneMatchesChord(chroma: number, chordChromas: readonly number[] | null): boolean {
+  return chordChromas == null || chordChromas.includes(chroma);
+}
+
 export interface ScaleChord {
   /** Chord symbol, e.g. "Cmaj7". */
   symbol: string;

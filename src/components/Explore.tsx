@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import ChordView from './ChordView';
 import ScaleView from './ScaleView';
 import IdentifyView from './IdentifyView';
-import { CHORD_QUALITIES, ROOTS, SCALE_TYPES } from '../utils/catalog';
+import { CHORD_QUALITIES, ROOTS, rootOptionLabel, SCALE_TYPES } from '../utils/catalog';
 import { stopAll } from '../utils/audio';
 import type { SelectionMode } from '../utils/appState';
 
@@ -40,7 +40,7 @@ export function Explore({ mode, root, quality, scaleType, tuning, leftHanded, nu
           <select value={root} onChange={(e) => onChange({ root: e.target.value })} className="control">
             {ROOTS.map((r) => (
               <option key={r} value={r}>
-                {r}
+                {rootOptionLabel(r)}
               </option>
             ))}
           </select>

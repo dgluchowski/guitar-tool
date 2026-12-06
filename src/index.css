@@ -753,6 +753,10 @@ input[type="range"] {
   gap: 0.35rem;
 }
 
+.legend-item.is-muted {
+  opacity: 0.45;
+}
+
 .swatch {
   width: 0.7rem;
   height: 0.7rem;

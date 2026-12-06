@@ -5,6 +5,22 @@ export { prefersFlatKey, spellPitchClass, tuningUsesFlats } from './notes';
 export const ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 /**
+ * Dropdown text for a canonical sharp root. The option value stays the sharp
+ * name so shared links keep `r` and `kt` unchanged.
+ */
+const ROOT_OPTION_LABELS: Record<string, string> = {
+  'C#': 'Db / C#',
+  'D#': 'Eb / D#',
+  'F#': 'F# / Gb',
+  'G#': 'Ab / G#',
+  'A#': 'Bb / A#',
+};
+
+export function rootOptionLabel(root: string): string {
+  return ROOT_OPTION_LABELS[root] ?? root;
+}
+
+/**
  * Pitch class spelled the same way as `ROOTS` (sharps).
  * Returns null when `note` is not a real pitch class.
  */
@@ -75,4 +91,48 @@ export function splitChordSymbol(symbol: string): { root: string; quality: strin
   if (!m) return { root: 'C', quality: '' };
   // Dropdowns only list sharp spellings, so Bb must become A# or the select shows a blank value.
   return { root: canonicalRoot(m[1]) ?? 'C', quality: m[2] };
+}
+
+const QUALITY_ALIASES: Record<string, string> = { M: '', maj: '', M7: 'maj7', M9: 'maj9' };
+
+/** Drop a `/bass` note. A `6/9` quality stays, because `9` is not a pitch. */
+function stripBassSuffix(quality: string): string {
+  const slash = quality.lastIndexOf('/');
+  if (slash < 0) return quality;
+  const bass = quality.slice(slash + 1);
+  if (/^[A-G](?:#|b){0,2}$/.test(bass)) return quality.slice(0, slash);
+  return quality;
+}
+
+/**
+ * Chord the Identify "Open" button can load.
+ * `C/E` and `CM/E` open as C major. The slash bass is not part of the catalog suffix.
+ */
+export function openChordTarget(symbol: string): { root: string; quality: string; display: string } {
+  const split = splitChordSymbol(symbol);
+  const stripped = stripBassSuffix(split.quality);
+  const quality = QUALITY_ALIASES[stripped] ?? stripped;
+  return { root: split.root, quality, display: `${split.root}${quality}` };
+}
+
+export type ChordMarkerMode = 'degree' | 'note' | 'finger';
+
+/** All tones has no finger map, so Degrees is the active display and Fingers stays off. */
+export function chordMarkerState(
+  marker: ChordMarkerMode,
+  hasVoicing: boolean,
+): { active: ChordMarkerMode; fingersDisabled: boolean } {
+  const fingersDisabled = !hasVoicing;
+  return {
+    active: fingersDisabled && marker === 'finger' ? 'degree' : marker,
+    fingersDisabled,
+  };
+}
+
+export const IDENTIFY_NEED_NOTES = 'Select at least two notes. The lowest sounding string is the bass.';
+export const IDENTIFY_NO_MATCH = 'These notes do not match a chord. The lowest sounding string is the bass.';
+
+/** Empty Identify results. Two or more notes with no match get their own sentence. */
+export function identifyStatusCopy(noteCount: number): string {
+  return noteCount >= 2 ? IDENTIFY_NO_MATCH : IDENTIFY_NEED_NOTES;
 }
