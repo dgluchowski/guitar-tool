@@ -1,32 +1,30 @@
-import { useState } from 'react';
 import Tuner from './Tuner';
 import NoteTrainer from './NoteTrainer';
 import EarTraining from './EarTraining';
 import Metronome from './Metronome';
+import type { PracticeTool } from '../utils/appState';
 
 interface Props {
   tuning: string[];
   leftHanded: boolean;
   numFrets: number;
+  tool: PracticeTool;
+  onToolChange: (tool: PracticeTool) => void;
 }
 
-type Tool = 'tuner' | 'trainer' | 'ear' | 'metronome';
-
-const TOOLS: { id: Tool; label: string }[] = [
+const TOOLS: { id: PracticeTool; label: string }[] = [
   { id: 'tuner', label: 'Tuner' },
   { id: 'trainer', label: 'Note Trainer' },
   { id: 'ear', label: 'Ear Training' },
   { id: 'metronome', label: 'Metronome' },
 ];
 
-export function Practice({ tuning, leftHanded, numFrets }: Props) {
-  const [tool, setTool] = useState<Tool>('tuner');
-
+export function Practice({ tuning, leftHanded, numFrets, tool, onToolChange }: Props) {
   return (
     <div className="stack">
       <div className="seg">
         {TOOLS.map((t) => (
-          <button key={t.id} type="button" onClick={() => setTool(t.id)} aria-pressed={tool === t.id}>
+          <button key={t.id} type="button" onClick={() => onToolChange(t.id)} aria-pressed={tool === t.id}>
             {t.label}
           </button>
         ))}

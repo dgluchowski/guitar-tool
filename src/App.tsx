@@ -1,5 +1,7 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useReducer, useRef, useState } from 'react';
+import { ManualLinkField, UpdateBanner } from './components/ShellChrome';
 import TuningSelector from './components/TuningSelector';
+import { ViewErrorBoundary } from './components/ViewErrorBoundary';
 import { canonicalRoot, splitChordSymbol } from './utils/catalog';
 import { stopAll } from './utils/audio';
 import { readStorage, writeStorage } from './utils/storage';
@@ -10,8 +12,9 @@ const Dictionary = lazy(() => import('./components/Dictionary'));
 const Progressions = lazy(() => import('./components/Progressions'));
 const Genres = lazy(() => import('./components/Genres'));
 const Practice = lazy(() => import('./components/Practice'));
-import { DEFAULT_STATE, FRET_COUNTS, decodeState, encodeState } from './utils/appState';
+import { DEFAULT_STATE, FRET_COUNTS, decodeState, encodeState, mergeHashState } from './utils/appState';
 import type { AppState, View } from './utils/appState';
+import { reduceManualLink } from './utils/shell';
 const TABS: { id: View; label: string }[] = [
   { id: 'explore', label: 'Explore' },
   { id: 'dictionary', label: 'Dictionary' },
@@ -42,7 +45,7 @@ export default function App() {
   const [systemDark, setSystemDark] = useState(systemPrefersDark);
   const [linkCopied, setLinkCopied] = useState(false);
   const [copying, setCopying] = useState(false);
-  const [manualLink, setManualLink] = useState<string | null>(null);
+  const [manualLink, dispatchManualLink] = useReducer(reduceManualLink, null);
   const [updateReady, setUpdateReady] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualLinkRef = useRef<HTMLInputElement | null>(null);
@@ -52,19 +55,17 @@ export default function App() {
 
   // Keep the URL hash in sync with state (shareable links).
   // replaceState does not fire hashchange, so this does not loop with the listener below.
+  // Any new state also drops a fallback copy field, which would otherwise keep a stale URL.
   useEffect(() => {
     window.history.replaceState(null, '', '#' + encodeState(state));
+    dispatchManualLink({ type: 'state-changed' });
   }, [state]);
 
-  // A pasted hash updates only the keys it actually contains. Omitted keys stay.
+  // A full link (it contains `v`) restores omitted defaults such as handedness and fret count.
+  // A fragment such as `#r=G` still patches only the keys it carries.
   useEffect(() => {
     const onHashChange = () => {
-      const incoming = window.location.hash.replace(/^#/, '');
-      setState((current) => {
-        if (incoming === encodeState(current)) return current;
-        const next = { ...current, ...decodeState(window.location.hash) };
-        return encodeState(next) === encodeState(current) ? current : next;
-      });
+      setState((current) => mergeHashState(current, window.location.hash));
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -103,15 +104,16 @@ export default function App() {
   const copyLink = async () => {
     const href = window.location.href;
     setCopying(true);
-    setManualLink(null);
+    dispatchManualLink({ type: 'close' });
     const copied = await writeClipboard(href);
     setCopying(false);
     if (!copied) {
       setLinkCopied(false);
-      setManualLink(href);
+      // The page may have moved while the clipboard call was pending.
+      dispatchManualLink({ type: 'show', href: window.location.href });
       return;
     }
-    setManualLink(null);
+    dispatchManualLink({ type: 'close' });
     setLinkCopied(true);
     if (copyTimer.current) clearTimeout(copyTimer.current);
     copyTimer.current = setTimeout(() => setLinkCopied(false), 1600);
@@ -138,15 +140,7 @@ export default function App() {
     <div className="app-bg">
       <div className="app-shell">
         {updateReady && (
-          <div className="update-banner" role="status">
-            <span>Update available — Reload</span>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => window.location.reload()}>
-              Reload
-            </button>
-            <button type="button" className="btn btn-sm" onClick={() => setUpdateReady(false)}>
-              Dismiss
-            </button>
-          </div>
+          <UpdateBanner onReload={() => window.location.reload()} onDismiss={() => setUpdateReady(false)} />
         )}
         <header className="app-header">
           <div className="brand">
@@ -191,13 +185,10 @@ export default function App() {
               {dark ? '🌙 Dark' : '☀️ Light'}
             </button>
             {manualLink ? (
-              <input
-                ref={manualLinkRef}
-                className="control link-fallback"
-                readOnly
+              <ManualLinkField
                 value={manualLink}
-                aria-label="Page link"
-                onFocus={(e) => e.currentTarget.select()}
+                inputRef={manualLinkRef}
+                onClose={() => dispatchManualLink({ type: 'close' })}
               />
             ) : (
               <button type="button" className="btn" onClick={() => void copyLink()} aria-live="polite">
@@ -231,6 +222,7 @@ export default function App() {
         </nav>
 
         <main>
+        <ViewErrorBoundary view={state.view}>
         <Suspense fallback={<div className="loading">Loading…</div>}>
         {state.view === 'explore' && (
           <Explore
@@ -264,6 +256,10 @@ export default function App() {
             tuning={state.tuning}
             leftHanded={state.leftHanded}
             numFrets={state.numFrets}
+            genreId={state.genreId}
+            lessonId={state.lessonId}
+            onGenreChange={(genreId) => update({ genreId })}
+            onLessonChange={(lessonId) => update({ lessonId })}
             onUseTuning={(strings) => update({ tuning: strings, custom: false })}
             onOpenChord={(symbol) => {
               const { root, quality } = splitChordSymbol(symbol);
@@ -284,7 +280,13 @@ export default function App() {
         )}
 
         {state.view === 'practice' && (
-          <Practice tuning={state.tuning} leftHanded={state.leftHanded} numFrets={state.numFrets} />
+          <Practice
+            tuning={state.tuning}
+            leftHanded={state.leftHanded}
+            numFrets={state.numFrets}
+            tool={state.practiceTool}
+            onToolChange={(practiceTool) => update({ practiceTool })}
+          />
         )}
 
         {state.view === 'progressions' && (
@@ -302,6 +304,7 @@ export default function App() {
           />
         )}
         </Suspense>
+        </ViewErrorBoundary>
         </main>
 
         <footer className="app-footer">
