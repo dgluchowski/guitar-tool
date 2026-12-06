@@ -5,6 +5,7 @@ import ProgressionPlayer from './ProgressionPlayer';
 import type { ChordShape } from '../utils/engine';
 import { GENRES, getGenre, type Genre, type Lesson, type LessonContent } from '../data/genres';
 import type { KeyMode } from '../utils/keys';
+import { sameTuning } from '../utils/notes';
 
 interface Props {
   tuning: string[];
@@ -72,6 +73,7 @@ export function Genres({
   return (
     <GenreDetail
       genre={genre}
+      tuning={tuning}
       onUseTuning={onUseTuning}
       onOpenChord={onOpenChord}
       onOpenScale={onOpenScale}
@@ -121,6 +123,7 @@ function GenreList({ onSelect }: { onSelect: (id: string) => void }) {
 
 interface DetailProps {
   genre: Genre;
+  tuning: string[];
   onUseTuning: (strings: string[], name: string) => void;
   onOpenChord: (symbol: string) => void;
   onOpenScale: (root: string, scaleType: string) => void;
@@ -131,6 +134,7 @@ interface DetailProps {
 
 function GenreDetail({
   genre,
+  tuning,
   onUseTuning,
   onOpenChord,
   onOpenScale,
@@ -153,17 +157,25 @@ function GenreDetail({
       <div className="card-grid">
         <Card title="Tunings">
           <ul className="list">
-            {genre.tunings.map((t) => (
-              <li key={t.name} className="row-between">
-                <span>
-                  <span className="strong">{t.name}</span>{' '}
-                  <span className="mono faint small">{t.strings.join(' ')}</span>
-                </span>
-                <button type="button" onClick={() => onUseTuning(t.strings, t.name)} className="btn btn-sm">
-                  Use
-                </button>
-              </li>
-            ))}
+            {genre.tunings.map((t) => {
+              const active = sameTuning(tuning, t.strings);
+              return (
+                <li key={t.name} className="row-between">
+                  <span>
+                    <span className="strong">{t.name}</span>{' '}
+                    <span className="mono faint small">{t.strings.join(' ')}</span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={active}
+                    onClick={() => onUseTuning(t.strings, t.name)}
+                    className="btn btn-sm"
+                  >
+                    {active ? '✓ In use' : 'Use'}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </Card>
 
@@ -296,7 +308,7 @@ function LessonView({ genre, lesson, tuning, leftHanded, numFrets, onUseTuning, 
   );
 }
 
-function LessonContentView({
+export function LessonContentView({
   lessonId,
   content,
   tuning,
@@ -335,7 +347,7 @@ function LessonContentView({
         />
       );
     case 'tuning': {
-      const active = tuning.join(',') === content.strings.join(',');
+      const active = sameTuning(tuning, content.strings);
       return (
         <div className="panel">
           <div className="toolbar">

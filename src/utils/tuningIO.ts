@@ -9,6 +9,33 @@ export function tuningToText(tuning: string[]): string {
   return tuning.join(' ');
 }
 
+/** Pitch class as written on the note, accidental included. Eb3 stays Eb. */
+export function writtenPitchClass(note: string): string {
+  const match = /^([A-G](?:#{1,2}|b{1,2})?)/.exec(note.trim());
+  if (match && Note.chroma(match[1]) != null) return match[1];
+  return Note.pitchClass(note) || note;
+}
+
+/** Same written accidental, new octave. Eb3 at octave 2 stays Eb2. */
+export function noteWithOctave(note: string, octave: number): string | null {
+  if (!Number.isFinite(octave)) return null;
+  const pc = writtenPitchClass(note);
+  if (Note.chroma(pc) == null) return null;
+  const clamped = Math.min(7, Math.max(0, Math.trunc(octave)));
+  return `${pc}${clamped}`;
+}
+
+/**
+ * Sharp pitch list for a dropdown, with the current note's spelling in its slot.
+ * Eb replaces D# so the control keeps the flat when only the octave changes.
+ */
+export function pitchChoices(note: string, sharps: readonly string[]): string[] {
+  const written = writtenPitchClass(note);
+  const chroma = Note.chroma(written);
+  if (chroma == null) return [...sharps];
+  return sharps.map((pc) => (Note.chroma(pc) === chroma ? written : pc));
+}
+
 /**
  * Keep the written accidental: a `b` in the token stays a flat name, a `#`
  * stays a sharp name. The octave is adjusted when a theoretical spelling

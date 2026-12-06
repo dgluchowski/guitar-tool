@@ -1,7 +1,14 @@
-import { useId, useMemo, type KeyboardEvent, type SVGProps } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type SVGProps } from 'react';
 import { Note } from 'tonal';
 import { noteAtFret, pitchClassAtFret, spellNoteName, spellPitchClass, SINGLE_DOT_FRETS, DOUBLE_DOT_FRETS } from '../utils/notes';
 import { contrastText } from '../utils/colors';
+import {
+  clampFretCell,
+  fretNumbersBetween,
+  initialFretboardCell,
+  moveFretboardCell,
+  type FretCell,
+} from '../utils/fretboardKeys';
 
 export type Highlight = {
   /** Fill color for the marker. */
@@ -48,20 +55,19 @@ function markerLabel(open: string, fret: number, pitch: string, spellFlats: bool
   return `${spellNoteName(open, spellFlats)} string, fret ${fret}, ${pitch}`;
 }
 
-function onMarkerKeyDown(event: KeyboardEvent<SVGGElement>, click: () => void) {
+function activateOnKey(event: KeyboardEvent<SVGGElement>, click: () => void) {
   if (event.key !== 'Enter' && event.key !== ' ') return;
   event.preventDefault();
   click();
 }
 
-function interactiveMarker(click: (() => void) | undefined, label: string): SVGProps<SVGGElement> {
-  if (!click) return {};
+function interactiveMarker(click: () => void, label: string, tabIndex: 0 | -1): SVGProps<SVGGElement> {
   return {
     role: 'button',
-    tabIndex: 0,
+    tabIndex,
     'aria-label': label,
     onClick: click,
-    onKeyDown: (event) => onMarkerKeyDown(event, click),
+    onKeyDown: (event) => activateOnKey(event, click),
     style: { cursor: 'pointer' },
   };
 }
@@ -101,17 +107,16 @@ export function Fretboard({
   const numStrings = tuning.length;
   const [lo, hi] = fretRange ?? [0, numFrets];
   const showOpen = lo <= 0;
-  const firstFinger = Math.max(lo, 1);
-  const lastFinger = Math.max(hi, firstFinger);
 
   const highlights = useMemo(() => buildChromaMap(highlightedNotes), [highlightedNotes]);
   const muted = useMemo(() => new Set(mutedStrings ?? []), [mutedStrings]);
   const description = useMemo(() => {
+    const openName = (note: string) => (note ? spellPitchClass(note, spellFlats) : '');
     const parts = [`Guitar fretboard, ${numStrings} strings, frets ${lo} to ${hi}`];
     if (positions?.length) {
       const placed = positions
         .map((p) => {
-          const open = Note.pitchClass(tuning[p.string] ?? '');
+          const open = openName(tuning[p.string] ?? '');
           const who = open ? `${open} string` : `string ${p.string + 1}`;
           return `${who}, fret ${p.fret}${p.label ? ` (${p.label})` : ''}`;
         })
@@ -124,15 +129,29 @@ export function Fretboard({
       parts.push(`Highlighted notes: ${notes}`);
     }
     if (mutedStrings?.length) {
-      const names = mutedStrings.map((s) => Note.pitchClass(tuning[s] ?? '') || `string ${s + 1}`);
+      const names = mutedStrings.map((s) => openName(tuning[s] ?? '') || `string ${s + 1}`);
       parts.push(`Muted: ${names.join(', ')}`);
     }
     return parts.join('. ');
-  }, [hi, highlightedNotes, lo, mutedStrings, numStrings, positions, tuning]);
+  }, [hi, highlightedNotes, lo, mutedStrings, numStrings, positions, spellFlats, tuning]);
+
+  const fretNumbers = fretNumbersBetween(lo, hi);
+  const [active, setActive] = useState<FretCell>(() => {
+    const [start, end] = fretRange ?? [0, numFrets];
+    return initialFretboardCell(tuning.length, fretNumbersBetween(start, end), leftHanded);
+  });
+  const activeCell = clampFretCell(active, numStrings, fretNumbers);
+  const [focusTick, setFocusTick] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (focusTick === 0) return;
+    const node = scrollRef.current?.querySelector('[data-fret-active="true"]');
+    if (node instanceof SVGElement) node.focus();
+  }, [focusTick]);
 
   // Build columns: optional open column, then a column per finger fret.
-  const fingerFrets: number[] = [];
-  for (let f = firstFinger; f <= lastFinger; f++) fingerFrets.push(f);
+  const fingerFrets = fretNumbers.filter((fret) => fret > 0);
 
   let cursorX = PAD_L;
   const columns: { fret: number; cx: number; isOpen: boolean }[] = [];
@@ -148,6 +167,28 @@ export function Fretboard({
   const gridRight = cursorX;
   const totalWidth = gridRight + PAD_R;
   const totalHeight = PAD_T + (numStrings - 1) * STRING_GAP + PAD_B;
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      el.classList.toggle('is-scroll-left', el.scrollLeft > 1);
+      el.classList.toggle('is-scroll-right', max - el.scrollLeft > 1);
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    observer?.observe(el);
+    const svg = el.querySelector('svg');
+    if (svg) observer?.observe(svg);
+    window.addEventListener('resize', update);
+    return () => {
+      el.removeEventListener('scroll', update);
+      observer?.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [totalWidth, totalHeight]);
 
   // Logical -> actual x (mirror for left-handed, keeping text upright).
   const fx = (x: number) => (leftHanded ? totalWidth - x : x);
@@ -171,13 +212,50 @@ export function Fretboard({
   const boardRectX = leftHanded ? totalWidth - (boardLeft + boardW) : boardLeft;
   const readableMin = Math.min(totalWidth, 720);
 
+  const covered = new Set<string>();
+  if (onCellClick && positions) {
+    for (const marker of positions) {
+      if (tuning[marker.string] && fretNumbers.includes(marker.fret)) covered.add(`${marker.string}:${marker.fret}`);
+    }
+  }
+
+  const onBoardKeyDown = (event: KeyboardEvent<SVGSVGElement>) => {
+    if (event.key === 'Enter' || event.key === ' ') return;
+    const cell = event.target instanceof Element ? event.target.closest('[data-string]') : null;
+    if (!(cell instanceof SVGElement)) return;
+    const stringIndex = Number(cell.getAttribute('data-string'));
+    const fret = Number(cell.getAttribute('data-fret'));
+    if (!Number.isInteger(stringIndex) || !Number.isInteger(fret)) return;
+    const next = moveFretboardCell({ string: stringIndex, fret }, event.key, {
+      stringCount: numStrings,
+      frets: fretNumbers,
+      leftHanded,
+    });
+    if (!next) return;
+    event.preventDefault();
+    if (next.string === stringIndex && next.fret === fret) return;
+    setActive(next);
+    setFocusTick((tick) => tick + 1);
+  };
+
+  const focusProps = (stringIndex: number, fret: number, open: string, pitch: string, click: () => void) => {
+    const current = activeCell.string === stringIndex && activeCell.fret === fret;
+    return {
+      ...interactiveMarker(click, markerLabel(open, fret, pitch, spellFlats), current ? 0 : -1),
+      'data-string': stringIndex,
+      'data-fret': fret,
+      'data-fret-active': current ? 'true' : undefined,
+    };
+  };
+
   return (
-    <div className="fretboard-scroll">
+    <div className="fretboard-scroll" ref={scrollRef}>
       <svg
         className="fretboard"
         viewBox={`0 0 ${totalWidth} ${totalHeight}`}
         role={onCellClick ? 'group' : 'img'}
         aria-label={description}
+        onKeyDown={onCellClick ? onBoardKeyDown : undefined}
         fontFamily="var(--font-sans)"
         style={{ width: '100%', minWidth: `${readableMin}px`, height: 'auto' }}
       >
@@ -350,26 +428,25 @@ export function Fretboard({
           );
         })}
 
-        {/* Note markers */}
+        {/* Note markers. A position marker on the same cell owns the button. */}
         {tuning.map((open, i) =>
           columns.map((col) => {
             const pc = spellPitchClass(pitchClassAtFret(open, col.fret), spellFlats);
             const c = Note.chroma(pc);
-            const click = onCellClick
+            const cell = `${i}:${col.fret}`;
+            const hidden = covered.has(cell);
+            const click = onCellClick && !hidden
               ? () => onCellClick(i, col.fret, noteAtFret(open, col.fret))
               : undefined;
             const hl = c != null ? highlights.get(c) : undefined;
             const cx = fx(col.cx);
             const cy = stringY(i);
+            const props = click ? focusProps(i, col.fret, open, pc, click) : hidden ? { 'aria-hidden': true as const } : {};
 
             if (hl) {
               const label = hl.label ?? pc;
               return (
-                <g
-                  key={`m-${i}-${col.fret}`}
-                  filter={`url(#${uid}-shadow)`}
-                  {...interactiveMarker(click, markerLabel(open, col.fret, pc, spellFlats))}
-                >
+                <g key={`m-${i}-${col.fret}`} filter={`url(#${uid}-shadow)`} {...props}>
                   <circle cx={cx} cy={cy} r={MARKER_R} fill={hl.color} />
                   <circle cx={cx} cy={cy} r={MARKER_R - 1.2} fill="none" stroke="var(--marker-ring)" strokeWidth="1.6" />
                   <text
@@ -390,14 +467,14 @@ export function Fretboard({
             if (!showAllNotes) {
               if (!click) return null;
               return (
-                <g key={`hit-${i}-${col.fret}`} {...interactiveMarker(click, markerLabel(open, col.fret, pc, spellFlats))}>
+                <g key={`hit-${i}-${col.fret}`} {...props}>
                   <circle cx={cx} cy={cy} r={MARKER_R} fill="transparent" />
                 </g>
               );
             }
 
             return (
-              <g key={`m-${i}-${col.fret}`} {...interactiveMarker(click, markerLabel(open, col.fret, pc, spellFlats))}>
+              <g key={`m-${i}-${col.fret}`} {...props}>
                 <circle cx={cx} cy={cy} r={MARKER_R - 2} fill="var(--ghost-fill)" stroke="var(--ghost-stroke)" strokeWidth="1" />
                 <text
                   x={cx}
@@ -416,22 +493,21 @@ export function Fretboard({
         )}
 
         {/* Specific cell markers (a single chord voicing), drawn on top */}
-        {positions?.map((m) => {
+        {positions?.map((m, markerIndex) => {
           const col = columns.find((c) => c.fret === m.fret);
           if (!col) return null;
           const cx = fx(col.cx);
           const cy = stringY(m.string);
           const open = tuning[m.string];
-          const click = onCellClick && open
+          const cell = `${m.string}:${m.fret}`;
+          const earlier = positions.slice(0, markerIndex).some((other) => `${other.string}:${other.fret}` === cell && tuning[other.string]);
+          const click = onCellClick && open && covered.has(cell) && !earlier
             ? () => onCellClick(m.string, m.fret, noteAtFret(open, m.fret))
             : undefined;
           const pitch = open ? spellPitchClass(pitchClassAtFret(open, m.fret), spellFlats) : '';
+          const props = click && open ? focusProps(m.string, m.fret, open, pitch, click) : {};
           return (
-            <g
-              key={`pos-${m.string}-${m.fret}`}
-              filter={`url(#${uid}-shadow)`}
-              {...(open ? interactiveMarker(click, markerLabel(open, m.fret, pitch, spellFlats)) : {})}
-            >
+            <g key={`pos-${m.string}-${m.fret}-${markerIndex}`} filter={`url(#${uid}-shadow)`} {...props}>
               <circle cx={cx} cy={cy} r={MARKER_R} fill={m.color} />
               <circle cx={cx} cy={cy} r={MARKER_R - 1.2} fill="none" stroke="var(--marker-ring)" strokeWidth="1.6" />
               {m.label && (

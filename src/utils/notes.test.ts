@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   findTuningPreset,
+  sameTuning,
   frequencyToNote,
   midiOf,
   noteToFrequency,
@@ -82,6 +83,15 @@ describe('extended-range tunings', () => {
   it('recognises a preset when the pitches and octaves match', () => {
     expect(findTuningPreset(['B1', 'E2', 'A2', 'D3', 'G3', 'B3', 'E4'])?.id).toBe('standard-7');
     expect(findTuningPreset(['E1', 'B1', 'E2', 'A2', 'D3', 'G3', 'B3', 'E4'])?.id).toBe('drop-e');
+  });
+
+  it('treats enharmonic spellings with the same octave as the same tuning', () => {
+    const flats = ['Db2', 'Ab2', 'Db3', 'Gb3', 'Bb3', 'Eb4'];
+    const sharps = ['C#2', 'G#2', 'C#3', 'F#3', 'A#3', 'D#4'];
+    expect(sameTuning(flats, sharps)).toBe(true);
+    expect(sameTuning(['Db2'], ['C#3'])).toBe(false);
+    expect(sameTuning(['E2', 'A2'], ['E2'])).toBe(false);
+    expect(findTuningPreset(sharps)?.id).toBe('drop-db');
   });
 });
 

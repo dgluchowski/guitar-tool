@@ -84,15 +84,20 @@ export function standardTuningForCount(count: number): Tuning | undefined {
   return TUNINGS.find((t) => t.id === id);
 }
 
+/**
+ * Same string count, and each string the same pitch class and octave.
+ * Db2 and C#2 match. A different octave does not.
+ */
+export function sameTuning(a: string[], b: string[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((note, i) => Note.chroma(note) === Note.chroma(b[i]) && Note.octave(note) === Note.octave(b[i]))
+  );
+}
+
 /** Named preset with the same pitches and octaves, if there is one. */
 export function findTuningPreset(tuning: string[]): Tuning | undefined {
-  return TUNINGS.find(
-    (t) =>
-      t.strings.length === tuning.length &&
-      t.strings.every(
-        (n, i) => Note.chroma(n) === Note.chroma(tuning[i]) && Note.octave(n) === Note.octave(tuning[i]),
-      ),
-  );
+  return TUNINGS.find((t) => sameTuning(t.strings, tuning));
 }
 
 /** Frets that conventionally carry a position marker dot (single, then double at 12/24). */

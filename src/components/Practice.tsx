@@ -22,7 +22,7 @@ const TOOLS: { id: PracticeTool; label: string }[] = [
 export function Practice({ tuning, leftHanded, numFrets, tool, onToolChange }: Props) {
   return (
     <div className="stack">
-      <div className="seg">
+      <div className="seg" role="group" aria-label="Practice tool">
         {TOOLS.map((t) => (
           <button key={t.id} type="button" onClick={() => onToolChange(t.id)} aria-pressed={tool === t.id}>
             {t.label}
