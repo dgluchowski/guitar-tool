@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { EarQuestion } from '../utils/earExercises';
 import { playChord, playSequence, stopAll } from '../utils/audio';
+import { earQuizShortcut, playButtonLabel } from '../utils/earQuiz';
+import { isTypingTarget } from '../utils/keyboard';
 import { readStoredNumber, writeStorage } from '../utils/storage';
 
 interface Props {
@@ -18,6 +20,7 @@ interface Props {
 export function EarQuiz({ make, storageKey }: Props) {
   const [question, setQuestion] = useState<EarQuestion>(make);
   const [picked, setPicked] = useState<number | null>(null);
+  const [played, setPlayed] = useState(false);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [total, setTotal] = useState(0);
@@ -33,11 +36,12 @@ export function EarQuiz({ make, storageKey }: Props) {
     writeStorage(storageKey, String(best));
   }, [best, storageKey]);
 
-  const playQuestion = (q: EarQuestion) => {
+  const playQuestion = useCallback((q: EarQuestion) => {
     stopAll();
-    if (q.play === 'chord') playChord(q.notes, '2n');
-    else playSequence(q.notes, 0.6);
-  };
+    setPlayed(true);
+    if (q.play === 'chord') void playChord(q.notes, '2n');
+    else void playSequence(q.notes, 0.6);
+  }, []);
 
   const answer = (i: number) => {
     if (picked != null) return;
@@ -51,15 +55,34 @@ export function EarQuiz({ make, storageKey }: Props) {
     }
   };
 
-  const next = () => {
+  const next = useCallback(() => {
     const q = make();
     setQuestion(q);
     setPicked(null);
     playQuestion(q);
-  };
+  }, [make, playQuestion]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || isTypingTarget(event.target)) return;
+      const action = earQuizShortcut(event.key, picked != null);
+      if (!action) return;
+      event.preventDefault();
+      if (action === 'play') playQuestion(question);
+      else next();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [next, picked, playQuestion, question]);
 
   const correct = picked != null && picked === question.answerIndex;
   const accuracy = total ? Math.round((score / total) * 100) : 0;
+
+  const playTonic = () => {
+    if (!question.tonic) return;
+    stopAll();
+    void playChord([question.tonic], '2n');
+  };
 
   return (
     <div className="stack">
@@ -71,10 +94,17 @@ export function EarQuiz({ make, storageKey }: Props) {
       </div>
 
       <div className="panel center">
-        <button type="button" onClick={() => playQuestion(question)} className="btn btn-primary">
-          ▶ Play
-        </button>
-        <p className="muted">Listen, then pick your answer.</p>
+        <div className="toolbar" style={{ justifyContent: 'center' }}>
+          <button type="button" onClick={() => playQuestion(question)} className="btn btn-primary">
+            {playButtonLabel(played)}
+          </button>
+          {question.tonic && (
+            <button type="button" onClick={playTonic} className="btn">
+              ▶ Play tonic ({question.tonic})
+            </button>
+          )}
+        </div>
+        <p className="muted">Listen, then pick your answer. R or Space plays it again. Enter loads the next question after you answer.</p>
 
         <div className="chip-row" style={{ justifyContent: 'center', width: '100%' }}>
           {question.choices.map((c, i) => {

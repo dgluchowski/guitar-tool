@@ -6,11 +6,19 @@ export type Difficulty = 'easy' | 'medium' | 'hard';
 export type Direction = 'asc' | 'desc' | 'harmonic';
 
 /** User-adjustable settings shared across exercises (each uses the relevant ones). */
+/** Scale Degree tonic when “play the tonic first” is off. Stable for the whole session. */
+export const SESSION_TONIC = 'C3';
+
 export interface EarSettings {
   difficulty: Difficulty;
   direction: Direction;
   arpeggio: boolean;
   reference: boolean;
+  /**
+   * Held tonic for Scale Degree when the reference is not played before each question.
+   * Defaults to C3. Ignored by the other exercises.
+   */
+  sessionTonic?: string;
 }
 
 /** A single generated ear-training question (pure data — audio is played by the engine). */
@@ -23,6 +31,11 @@ export interface EarQuestion {
   notes: string[];
   /** Whether the notes play one-by-one or together. */
   play: 'sequence' | 'chord';
+  /**
+   * Session tonic the listener can replay on demand. Set only when the question
+   * itself does not already play the tonic.
+   */
+  tonic?: string;
 }
 
 export interface EarExercise {
@@ -189,7 +202,10 @@ const DEGREE_POOLS: Record<Difficulty, number[]> = {
 function makeDegree(s: EarSettings): EarQuestion {
   const pool = DEGREE_POOLS[s.difficulty];
   const semis = pick(pool);
-  const tonicMidi = 48 + rand(12); // C3 .. B3
+  // With the reference off, a new tonic every question is unsolvable: the
+  // listener never hears what “1” is. Hold one tonic for the session instead.
+  const held = Note.midi(s.sessionTonic ?? SESSION_TONIC) ?? 48;
+  const tonicMidi = s.reference ? 48 + rand(12) : held;
   const tonic = nameOf(tonicMidi);
   const target = nameOf(tonicMidi + semis);
   return {
@@ -197,6 +213,7 @@ function makeDegree(s: EarSettings): EarQuestion {
     answerIndex: pool.indexOf(semis),
     reveal: `Scale degree ${DEGREE_LABELS[semis]} — ${target} over ${tonic}`,
     notes: s.reference ? [tonic, target] : [target],
+    tonic: s.reference ? undefined : tonic,
     play: 'sequence',
   };
 }

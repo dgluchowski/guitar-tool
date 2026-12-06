@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { playMetronomeClick } from '../utils/audio';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { audioStartMessage, ensureAudio, playMetronomeClick } from '../utils/audio';
+import { isTypingTarget } from '../utils/keyboard';
+import { clampTempo, metronomeStartLabel, nextTapTempo } from '../utils/tempo';
+import TempoControl from './TempoControl';
 
 const SIGNATURES = [
   { id: '4/4', beats: 4, accents: [0] },
@@ -19,14 +22,19 @@ export function Metronome() {
   const [bpm, setBpm] = useState(90);
   const [signature, setSignature] = useState<SignatureId>('4/4');
   const [running, setRunning] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const [beat, setBeat] = useState(-1);
+  const [tapHint, setTapHint] = useState<string | null>(null);
   const taps = useRef<number[]>([]);
+  const tapHintTimer = useRef(0);
   // Updated from the controls, read on the next beat, so the scheduler is not rebuilt.
   const bpmRef = useRef(bpm);
   const signatureRef = useRef(signature);
+  const startingRef = useRef(false);
 
   const setTempo = (next: number) => {
-    const clamped = Math.min(240, Math.max(40, next));
+    const clamped = clampTempo(next, 40, 240);
     bpmRef.current = clamped;
     setBpm(clamped);
   };
@@ -35,6 +43,30 @@ export function Metronome() {
     signatureRef.current = next;
     setSignature(next);
   };
+
+  const startOrStop = useCallback(async () => {
+    if (startingRef.current) return;
+    if (running) {
+      setRunning(false);
+      return;
+    }
+    // Resume the audio context inside the gesture, before the scheduler's timeout.
+    setAudioError(null);
+    setTapHint(null);
+    window.clearTimeout(tapHintTimer.current);
+    startingRef.current = true;
+    setStarting(true);
+    try {
+      await ensureAudio();
+      setRunning(true);
+    } catch {
+      setAudioError(audioStartMessage());
+      setRunning(false);
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
+  }, [running]);
 
   const spec = signatureById(signature);
 
@@ -50,7 +82,11 @@ export function Metronome() {
       const pulse = signatureById(signatureRef.current);
       const index = beatIndex % pulse.beats;
       const accent = (pulse.accents as readonly number[]).includes(index);
-      void playMetronomeClick(accent);
+      void playMetronomeClick(accent).catch(() => {
+        if (cancelled) return;
+        setAudioError(audioStartMessage());
+        setRunning(false);
+      });
       setBeat(index);
       beatIndex += 1;
       const interval = 60000 / bpmRef.current;
@@ -69,39 +105,49 @@ export function Metronome() {
     };
   }, [running]);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat) return;
+      if (event.code !== 'Space' && event.key !== ' ') return;
+      if (isTypingTarget(event.target)) return;
+      event.preventDefault();
+      void startOrStop();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [startOrStop]);
+
+  useEffect(() => () => window.clearTimeout(tapHintTimer.current), []);
+
   const tapTempo = () => {
-    const now = performance.now();
-    const recent = taps.current.filter((t) => now - t < 2500);
-    recent.push(now);
-    taps.current = recent.slice(-5);
-    if (recent.length < 2) return;
-    let total = 0;
-    for (let i = 1; i < recent.length; i++) total += recent[i] - recent[i - 1];
-    const next = Math.round(60000 / (total / (recent.length - 1)));
-    setTempo(next);
+    const result = nextTapTempo(taps.current, performance.now());
+    taps.current = result.taps;
+    setTapHint(result.hint);
+    window.clearTimeout(tapHintTimer.current);
+    if (result.hint) tapHintTimer.current = window.setTimeout(() => setTapHint(null), 2500);
+    if (result.bpm != null) setTempo(result.bpm);
   };
 
   return (
     <div className="stack">
       <div className="toolbar">
-        <button type="button" className={running ? 'btn btn-danger' : 'btn btn-primary'} onClick={() => setRunning((v) => !v)}>
-          {running ? '■ Stop' : '▶ Start'}
+        <button
+          type="button"
+          className={running ? 'btn btn-danger' : 'btn btn-primary'}
+          disabled={starting}
+          onClick={() => void startOrStop()}
+        >
+          {metronomeStartLabel(starting, running)}
         </button>
         <button type="button" className="btn" onClick={tapTempo}>
           Tap tempo
         </button>
-        <label className="field-inline">
-          Tempo
-          <input
-            type="range"
-            min={40}
-            max={240}
-            value={bpm}
-            onChange={(e) => setTempo(Number(e.target.value))}
-            aria-label="Tempo in beats per minute"
-          />
-          <span className="mono bpm">{bpm} bpm</span>
-        </label>
+        {tapHint && (
+          <span className="hint" aria-live="polite">
+            {tapHint}
+          </span>
+        )}
+        <TempoControl value={bpm} min={40} max={240} onChange={setTempo} />
         <label className="field-inline">
           Meter
           <select
@@ -119,6 +165,12 @@ export function Metronome() {
         </label>
       </div>
 
+      {audioError && (
+        <div role="alert" className="alert">
+          {audioError}
+        </div>
+      )}
+
       <div className="panel">
         <div className="chip-row" aria-label="Current beat">
           {Array.from({ length: spec.beats }, (_, i) => (
@@ -129,7 +181,7 @@ export function Metronome() {
         </div>
         <p className="hint">
           The click is a quarter note in 4/4, 3/4, and 5/4, and an eighth note in 6/8 and 7/8. Beat 1 is accented,
-          and so is beat 4 in 6/8.
+          and so is beat 4 in 6/8. Space starts and stops when you are not typing in a field.
         </p>
       </div>
     </div>

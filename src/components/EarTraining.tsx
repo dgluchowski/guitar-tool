@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import EarQuiz from './EarQuiz';
-import { EXERCISES } from '../utils/earExercises';
+import { EXERCISES, SESSION_TONIC } from '../utils/earExercises';
 import type { Difficulty, Direction, EarSettings } from '../utils/earExercises';
 
 const DIFF_LABELS: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -15,7 +15,10 @@ export function EarTraining() {
   });
 
   const exercise = useMemo(() => EXERCISES.find((e) => e.id === exerciseId)!, [exerciseId]);
-  const make = useCallback(() => exercise.make(settings), [exercise, settings]);
+  const make = useCallback(
+    () => exercise.make({ ...settings, sessionTonic: SESSION_TONIC }),
+    [exercise, settings],
+  );
   const storageKey = `gt-ear-${exercise.id}-${settings.difficulty}`;
 
   const update = (patch: Partial<EarSettings>) => setSettings((s) => ({ ...s, ...patch }));

@@ -360,6 +360,30 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
+.bpm-input {
+  width: 4.75rem;
+  padding-right: 0.35rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.tempo-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tempo-steps .bpm {
+  width: auto;
+}
+
+.tempo input[type='range'] {
+  flex: 1 1 8rem;
+  width: 8rem;
+  min-width: 6rem;
+  max-width: 12rem;
+}
+
 .prose {
   margin: 0;
   line-height: 1.65;
@@ -928,6 +952,16 @@ input[type="range"] {
 .hero-card.is-correct {
   border-color: var(--ok);
   background: var(--ok-soft);
+}
+
+.hero-card.is-wrong {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.wrong-text {
+  color: var(--danger-text);
+  font-weight: 700;
 }
 
 .meter {

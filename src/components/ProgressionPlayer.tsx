@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveProgression, type KeyMode } from '../utils/keys';
-import { notesForChord, selectProgressionVoicings, voicePitchClasses } from '../utils/engine';
+import { notesForChord, selectProgressionVoicings, voicePitchClasses, type ChordShape } from '../utils/engine';
 import { noteAtFret } from '../utils/notes';
 import { playProgression, stopAll } from '../utils/audio';
+import { playerPlaybackKey } from '../utils/playbackKey';
+import TempoControl from './TempoControl';
 
 interface Props {
   numerals: string[];
   keyTonic: string;
   keyMode: KeyMode;
-  /** Called when the user clicks a chord chip (or playback advances). */
-  onSelectChord?: (symbol: string) => void;
+  /** Called when the user clicks a chord chip (or playback advances), with the shape being played. */
+  onSelectChord?: (symbol: string, shape: ChordShape | null) => void;
   beatsPerChord?: number;
   /** When set, playback uses a fretted shape in the open zone instead of a pitch-class stack. */
   tuning?: string[];
@@ -31,8 +33,11 @@ export function ProgressionPlayer({
   numFrets = 15,
 }: Props) {
   const [bpm, setBpm] = useState(90);
+  const [loop, setLoop] = useState(false);
   const [playingIndex, setPlayingIndex] = useState(-1);
   const [isPlaying, setIsPlaying] = useState(false);
+  const bpmRef = useRef(bpm);
+  const loopRef = useRef(loop);
 
   const chords = useMemo(
     () => resolveProgression(numerals, keyTonic, keyMode),
@@ -44,7 +49,7 @@ export function ProgressionPlayer({
     [chords, numFrets, tuning],
   );
 
-  const progressionKey = `${keyTonic}|${keyMode}|${numerals.join('\u0001')}|${tuning?.join(',') ?? ''}|${numFrets}`;
+  const progressionKey = playerPlaybackKey({ keyTonic, keyMode, numerals, tuning, numFrets });
   const [trackedKey, setTrackedKey] = useState(progressionKey);
   if (trackedKey !== progressionKey) {
     setTrackedKey(progressionKey);
@@ -54,6 +59,12 @@ export function ProgressionPlayer({
 
   // Stop audio when the progression changes or the player unmounts.
   useEffect(() => () => stopAll(), [progressionKey]);
+
+  const choose = (index: number) => {
+    const symbol = chords[index];
+    if (!symbol) return;
+    onSelectChord?.(symbol, shapes?.[index] ?? null);
+  };
 
   const play = async () => {
     const steps = chords.map((c, i) => {
@@ -70,12 +81,13 @@ export function ProgressionPlayer({
     });
     setIsPlaying(true);
     await playProgression(steps, {
-      bpm,
+      getBpm: () => bpmRef.current,
       beatsPerChord,
+      getLoop: () => loopRef.current,
       onStep: (i) => {
         setPlayingIndex(i);
         if (i === -1) setIsPlaying(false);
-        else onSelectChord?.(chords[i]);
+        else choose(i);
       },
     });
   };
@@ -84,6 +96,11 @@ export function ProgressionPlayer({
     stopAll();
     setIsPlaying(false);
     setPlayingIndex(-1);
+  };
+
+  const setTempo = (next: number) => {
+    bpmRef.current = next;
+    setBpm(next);
   };
 
   return (
@@ -98,10 +115,17 @@ export function ProgressionPlayer({
             ▶ Play
           </button>
         )}
-        <label className="field-inline">
-          Tempo
-          <input type="range" min={40} max={200} value={bpm} onChange={(e) => setBpm(Number(e.target.value))} />
-          <span className="mono bpm">{bpm} bpm</span>
+        <TempoControl value={bpm} min={40} max={200} onChange={setTempo} />
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={loop}
+            onChange={(event) => {
+              loopRef.current = event.target.checked;
+              setLoop(event.target.checked);
+            }}
+          />
+          Loop
         </label>
       </div>
 
@@ -110,7 +134,7 @@ export function ProgressionPlayer({
           <button
             key={i}
             type="button"
-            onClick={() => onSelectChord?.(chords[i])}
+            onClick={() => choose(i)}
             className="chip"
             aria-pressed={playingIndex === i}
           >

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Fretboard, { type CellMarker } from './Fretboard';
 import { useMicPitch } from '../hooks/useMicPitch';
+import { playChord, stopAll } from '../utils/audio';
 import {
+  noteAtFret,
   pitchClassAtFret,
   pitchClassesInWindow,
   samePitchClass,
@@ -9,6 +11,7 @@ import {
   tuningUsesFlats,
 } from '../utils/notes';
 import { readStoredNumber, writeStorage } from '../utils/storage';
+import { trainerEmptyMessage, trainerIdleCopy, trainerStringLabel } from '../utils/trainerCopy';
 
 interface Props {
   /** Current tuning's open-string notes, used for the optional fretboard hint. */
@@ -44,6 +47,7 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
   const [streak, setStreak] = useState(0);
   const [best, setBest] = useState(() => readStoredNumber(BEST_KEY));
   const [flash, setFlash] = useState(false);
+  const [wrong, setWrong] = useState(false);
 
   const matchFramesRef = useRef(0);
   const lockedRef = useRef(false);
@@ -170,9 +174,15 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
   const onTap = (stringIndex: number, fret: number) => {
     if (!tapMode || !target || lockedRef.current || !inWindow(stringIndex, fret)) return;
     const pc = pitchClassAtFret(tuning[stringIndex], fret);
+    const sounded = noteAtFret(tuning[stringIndex], fret);
+    if (sounded) {
+      stopAll();
+      void playChord([sounded], '8n');
+    }
     if (samePitchClass(pc, target)) {
       lockedRef.current = true;
       setTapped(null);
+      setWrong(false);
       setScore((s) => s + 1);
       setStreak((st) => st + 1);
       setFlash(true);
@@ -180,6 +190,10 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
       pendingTimers.current.push(setTimeout(advance, 650));
     } else {
       setTapped(pc);
+      setWrong(true);
+      pendingTimers.current.forEach(clearTimeout);
+      pendingTimers.current = [];
+      pendingTimers.current.push(setTimeout(() => setWrong(false), 450));
     }
   };
 
@@ -229,11 +243,11 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
             disabled={sessionOn}
             onChange={(e) => setStringFrom(Number(e.target.value))}
             className="control"
-            aria-label="First string in the drill, 1 is lowest"
+            aria-label={`Low string in the drill. ${tuning.length} is the thickest string.`}
           >
             {tuning.map((open, i) => (
               <option key={open + i} value={i + 1}>
-                {i + 1} · {open}
+                {trainerStringLabel(i, open, tuning.length)}
               </option>
             ))}
           </select>
@@ -245,11 +259,11 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
             disabled={sessionOn}
             onChange={(e) => setStringTo(Number(e.target.value))}
             className="control"
-            aria-label="Last string in the drill, 1 is lowest"
+            aria-label="High string in the drill. 1 is the thinnest string."
           >
             {tuning.map((open, i) => (
-              <option key={open + i} value={i + 1}>
-                {i + 1} · {open}
+              <option key={`hi-${open}${i}`} value={i + 1}>
+                {trainerStringLabel(i, open, tuning.length)}
               </option>
             ))}
           </select>
@@ -282,6 +296,12 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
         </label>
       </div>
 
+      {pool.length === 0 && (
+        <div role="alert" className="alert">
+          {trainerEmptyMessage(naturalsOnly)}
+        </div>
+      )}
+
       {error && (
         <div role="alert" className="alert">
           {error}
@@ -294,16 +314,16 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
         <Stat label="Best streak" value={best} />
       </div>
 
-      <div className={flash ? 'panel hero-card is-correct' : 'panel hero-card'}>
+      <div className={flash ? 'panel hero-card is-correct' : wrong ? 'panel hero-card is-wrong' : 'panel hero-card'}>
         {target ? (
           <>
             <div className="muted">{tapMode ? 'Tap this note inside the window' : 'Play this note (any octave)'}</div>
             <div className="hero-note">{spell(target)}</div>
-            <div style={{ minHeight: '1.5rem' }}>
+            <div style={{ minHeight: '1.5rem' }} aria-live="polite">
               {flash ? (
                 <span className="ok-text">Correct! ✓</span>
               ) : tapMode && tapped ? (
-                <span className="faint">that’s {spell(tapped)}</span>
+                <span className="wrong-text">That's {spell(tapped)}</span>
               ) : note && !tapMode ? (
                 <span className="faint">
                   heard {spell(note.pc)}
@@ -315,10 +335,7 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
             </div>
           </>
         ) : (
-          <div className="muted">
-            Press <span className="strong">Start session</span> and play the note shown. Audio stays on your
-            device.
-          </div>
+          <div className="muted">{trainerIdleCopy(tapMode)}</div>
         )}
       </div>
 

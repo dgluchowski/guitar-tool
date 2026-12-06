@@ -1,10 +1,28 @@
 // Tone.js is large (~300kB). Import it lazily on first playback so it lands in
 // its own chunk and never weighs down the initial page load.
 import type * as ToneNS from 'tone';
+import { clampTempo } from './tempo';
 
 let Tone: typeof ToneNS | null = null;
 let synth: ToneNS.PolySynth | null = null;
-let click: ToneNS.MembraneSynth | null = null;
+let click: ToneNS.Synth | null = null;
+
+/**
+ * A short woodblock. The accent is the higher pitch so a phone speaker can
+ * actually move air; the old C2/G1 membrane click sat under the noise floor.
+ */
+export const METRONOME_CLICK = {
+  accent: 'C5',
+  weak: 'G4',
+  duration: '64n',
+  volume: -6,
+  envelope: { attack: 0.001, decay: 0.045, sustain: 0, release: 0.02 },
+} as const;
+
+/** Shown when the audio context or the Tone chunk cannot start. */
+export function audioStartMessage(): string {
+  return 'Audio could not start. Allow sound for this page, or reload if you are offline.';
+}
 
 /** Lazily load + start the audio context (must be called from a user gesture) and build instruments. */
 export async function ensureAudio(): Promise<void> {
@@ -26,7 +44,11 @@ export async function ensureAudio(): Promise<void> {
     }).toDestination();
   }
   if (!click) {
-    click = new Tone.MembraneSynth({ volume: -14 }).toDestination();
+    click = new Tone.Synth({
+      oscillator: { type: 'triangle' },
+      envelope: { ...METRONOME_CLICK.envelope },
+      volume: METRONOME_CLICK.volume,
+    }).toDestination();
   }
 }
 
@@ -42,17 +64,27 @@ let timers: ReturnType<typeof setTimeout>[] = [];
 let playbackEpoch = 0;
 
 function later(ms: number, fn: () => void): void {
+  // A due callback runs now. setTimeout(0) would miss the gesture and, under a
+  // frozen clock, would never flush at the timestamp it was queued.
+  if (ms <= 0) {
+    fn();
+    return;
+  }
   const id = setTimeout(() => {
     timers = timers.filter((timer) => timer !== id);
     fn();
-  }, Math.max(0, ms));
+  }, ms);
   timers.push(id);
 }
 
-/** One metronome click. The downbeat is the lower, heavier pitch. */
+/** One metronome click. The downbeat is the higher, brighter pitch. */
 export async function playMetronomeClick(accent: boolean): Promise<void> {
   await ensureAudio();
-  click!.triggerAttackRelease(accent ? 'C2' : 'G1', '32n', Tone!.now() + 0.005);
+  click!.triggerAttackRelease(
+    accent ? METRONOME_CLICK.accent : METRONOME_CLICK.weak,
+    METRONOME_CLICK.duration,
+    Tone!.now() + 0.005,
+  );
 }
 
 /** Stop all sound and cancel any not-yet-sounded notes / callbacks. */
@@ -120,9 +152,13 @@ export interface ProgressionStep {
 
 export interface PlayProgressionOptions {
   bpm?: number;
+  /** Read on each beat so a tempo change updates the next interval without restarting. */
+  getBpm?: () => number;
   beatsPerChord?: number;
   /** Repeat until stopAll() instead of ending after one pass. */
   loop?: boolean;
+  /** Read when a cycle ends so a mid-play toggle applies to the next cycle. */
+  getLoop?: () => boolean;
   /** Called with the current chord index as it plays, then -1 when a non-looping pass finishes. */
   onStep?: (index: number) => void;
 }
@@ -133,7 +169,7 @@ export interface PlayProgressionOptions {
  */
 export async function playProgression(
   steps: ProgressionStep[],
-  { bpm = 90, beatsPerChord = 4, onStep, loop = false }: PlayProgressionOptions = {},
+  options: PlayProgressionOptions = {},
 ): Promise<void> {
   if (!steps.length) return;
   // Same epoch rule as playSequence: stop first, then bail if a newer stop landed
@@ -143,45 +179,50 @@ export async function playProgression(
   await ensureAudio();
   if (epoch !== playbackEpoch) return;
 
-  const secPerBeat = 60 / bpm;
-  const beatMs = secPerBeat * 1000;
-  const chordMs = beatsPerChord * beatMs;
-  const cycleMs = steps.length * chordMs;
-  const startedAt = performance.now();
-  const current = () => epoch === playbackEpoch;
+  const beatsPerChord = Math.max(1, options.beatsPerChord ?? 4);
+  const { onStep } = options;
+  const readBpm = () => clampTempo(options.getBpm?.() ?? options.bpm ?? 90);
+  const readLoop = () => options.getLoop?.() ?? options.loop ?? false;
+  const alive = () => epoch === playbackEpoch;
 
-  const schedulePass = (pass: number) => {
-    if (!current()) return;
-    const origin = startedAt + pass * cycleMs;
-    const at = (when: number, fn: () => void) => {
-      later(when - performance.now(), fn);
-    };
-
-    steps.forEach((step, i) => {
-      const chordAt = origin + i * chordMs;
-      at(chordAt, () => {
-        if (!current()) return;
+  // One beat at a time. Tempo is read when the beat is scheduled onward, and
+  // loop is read at the cycle boundary so a mid-play toggle waits for the next pass.
+  const scheduleBeat = (chordIndex: number, beat: number, when: number) => {
+    later(when - performance.now(), () => {
+      if (!alive()) return;
+      const bpm = readBpm();
+      const beatMs = 60000 / bpm;
+      const step = steps[chordIndex];
+      if (beat === 0 && step) {
         if (step.notes.length) {
-          strumNotes(step.notes, beatsPerChord * secPerBeat * 0.95, epoch);
+          strumNotes(step.notes, beatsPerChord * (60 / bpm) * 0.95, epoch);
         }
-        onStep?.(i);
-      });
-      for (let b = 0; b < beatsPerChord; b++) {
-        at(chordAt + b * beatMs, () => {
-          if (!current()) return;
-          click!.triggerAttackRelease(b === 0 ? 'C2' : 'G1', '32n', Tone!.now() + 0.01);
-        });
+        onStep?.(chordIndex);
       }
-    });
-
-    if (loop) {
-      at(origin + cycleMs, () => schedulePass(pass + 1));
-    } else {
-      at(origin + cycleMs + 100, () => {
-        if (current()) onStep?.(-1);
+      click!.triggerAttackRelease(
+        beat === 0 ? METRONOME_CLICK.accent : METRONOME_CLICK.weak,
+        METRONOME_CLICK.duration,
+        Tone!.now() + 0.01,
+      );
+      if (!alive()) return;
+      const grid = when + beatMs;
+      const lag = performance.now() - grid;
+      const nextWhen = lag > beatMs ? performance.now() + beatMs : grid;
+      if (beat + 1 < beatsPerChord) {
+        scheduleBeat(chordIndex, beat + 1, nextWhen);
+        return;
+      }
+      if (chordIndex + 1 < steps.length) {
+        scheduleBeat(chordIndex + 1, 0, nextWhen);
+        return;
+      }
+      later(nextWhen - performance.now(), () => {
+        if (!alive()) return;
+        if (readLoop()) scheduleBeat(0, 0, performance.now());
+        else onStep?.(-1);
       });
-    }
+    });
   };
 
-  schedulePass(0);
+  scheduleBeat(0, 0, performance.now());
 }
