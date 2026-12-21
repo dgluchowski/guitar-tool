@@ -137,7 +137,22 @@ function qualitySuffix(rest: string, isUpper: boolean): string {
 
 /** Resolve a single Roman numeral to a chord symbol within a key. */
 export function resolveNumeral(token: string, tonic: string, mode: KeyMode): string {
-  const parsed = parseRomanNumeral(token);
+  const trimmed = token.trim();
+  // Secondary functions: V7/ii, vii°/IV, V/vi, …
+  const slash = trimmed.indexOf('/');
+  if (slash > 0) {
+    const left = trimmed.slice(0, slash);
+    const right = trimmed.slice(slash + 1);
+    if (parseRomanNumeral(left) && parseRomanNumeral(right)) {
+      const target = resolveNumeral(right, tonic, mode);
+      if (!target) return '';
+      const targetRoot = target.match(/^([A-G](?:#{1,2}|b{1,2})?)/)?.[1];
+      if (!targetRoot) return '';
+      // Secondary V / vii° are built in the major key of the target root.
+      return resolveNumeral(left, targetRoot, 'major');
+    }
+  }
+  const parsed = parseRomanNumeral(trimmed);
   if (!parsed) return '';
   const roots = degreeRoots(tonic, mode);
   let root = roots[parsed.degree - 1];
