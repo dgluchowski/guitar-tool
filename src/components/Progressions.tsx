@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ChordView from './ChordView';
 import { ROOTS, rootOptionLabel } from '../utils/catalog';
-import { resolveProgression, type KeyMode } from '../utils/keys';
+import { isChordSymbolToken, parseChordSymbol, suggestChordCompletions } from '../utils/chordSymbol';
+import {
+  analyzeProgression,
+  inferKeys,
+  resolveMixedProgression,
+  suggestNextChords,
+  type NextChordSuggestion,
+} from '../utils/harmonicAnalysis';
+import type { KeyMode } from '../utils/keys';
 import { notesForChord, selectProgressionVoicings, voicePitchClasses, type NeckZoneChoice } from '../utils/engine';
 import { noteAtFret } from '../utils/notes';
 import { playProgression, stopAll } from '../utils/audio';
@@ -30,6 +38,12 @@ const PRESETS: { label: string; numerals: string[] }[] = [
   { label: '12-bar blues', numerals: ['I', 'I', 'I', 'I', 'IV', 'IV', 'I', 'I', 'V', 'IV', 'I', 'V'] },
 ];
 
+const SUGGESTION_GROUPS: { id: NextChordSuggestion['category']; title: string }[] = [
+  { id: 'diatonic', title: 'Diatonic / resolutions' },
+  { id: 'secondary', title: 'Secondary & passing' },
+  { id: 'borrowed', title: 'Borrowed / color' },
+];
+
 export function Progressions({
   tuning,
   leftHanded,
@@ -50,11 +64,28 @@ export function Progressions({
   const [isPlaying, setIsPlaying] = useState(false);
   const [pinnedIndex, setPinnedIndex] = useState<number | null>(null);
   const [neck, setNeck] = useState<NeckZoneChoice>('open');
+  const [chordInput, setChordInput] = useState('');
+  const [chordError, setChordError] = useState('');
+  const [showCompletions, setShowCompletions] = useState(false);
 
   const chords = useMemo(
-    () => resolveProgression(progression, keyTonic, keyMode),
+    () => resolveMixedProgression(progression, keyTonic, keyMode),
     [progression, keyTonic, keyMode],
   );
+
+  const analyses = useMemo(
+    () => analyzeProgression(progression, keyTonic, keyMode),
+    [progression, keyTonic, keyMode],
+  );
+
+  const inferredKeys = useMemo(() => inferKeys(chords.filter(Boolean)), [chords]);
+
+  const suggestions = useMemo(
+    () => suggestNextChords(chords.filter(Boolean), keyTonic, keyMode, 14),
+    [chords, keyTonic, keyMode],
+  );
+
+  const completions = useMemo(() => suggestChordCompletions(chordInput, 8), [chordInput]);
 
   // Which preset (if any) the current numerals match, so the dropdown shows it.
   const currentPreset = useMemo(
@@ -154,6 +185,26 @@ export function Progressions({
     onProgressionChange(next);
   };
 
+  const addChordSymbol = (raw: string) => {
+    const parsed = parseChordSymbol(raw);
+    if (!parsed.ok) {
+      setChordError(parsed.error);
+      return;
+    }
+    setChordError('');
+    setChordInput('');
+    setShowCompletions(false);
+    onProgressionChange([...progression, parsed.chord.symbol]);
+    onSelectChord(parsed.chord.symbol);
+    setPinnedIndex(progression.length);
+  };
+
+  const appendSuggestion = (symbol: string) => {
+    onProgressionChange([...progression, symbol]);
+    onSelectChord(symbol);
+    setPinnedIndex(progression.length);
+  };
+
   const shownIndex = isPlaying && playingIndex >= 0 ? playingIndex : pinnedIndex;
   const overrideShape = shownIndex != null ? progressionShapes[shownIndex] ?? null : null;
 
@@ -232,34 +283,76 @@ export function Progressions({
         )}
       </div>
 
-      <div className="panel">
-        <div className="panel-title">Progression (Roman numerals)</div>
-        <div className="chip-row">
-          {progression.map((rn, i) => (
-            <div key={i} className={shownIndex === i ? 'numeral is-active' : 'numeral'}>
-              <input
-                value={rn}
-                onChange={(e) => editNumeral(i, e.target.value)}
-                className="control numeral-input"
-                aria-label={`Chord ${i + 1} numeral`}
-              />
-              <button type="button" onClick={() => showStep(i)} className="link" disabled={!chords[i]}>
-                {chords[i] || '?'}
-              </button>
-              {progression.length > 1 && (
+      {inferredKeys.length > 0 && (
+        <div className="panel">
+          <div className="panel-title">Inferred keys</div>
+          <div className="chip-row" role="list">
+            {inferredKeys.map((k) => {
+              const active = k.tonic === keyTonic && k.mode === keyMode;
+              return (
                 <button
+                  key={k.label}
                   type="button"
-                  className="btn btn-sm"
-                  aria-label={`Remove chord ${i + 1}`}
-                  onClick={() => onProgressionChange(progression.filter((_, index) => index !== i))}
+                  role="listitem"
+                  className="chip"
+                  aria-pressed={active}
+                  onClick={() => onKeyChange({ keyTonic: k.tonic, keyMode: k.mode })}
                 >
-                  ×
+                  <span>{k.label}</span>
+                  <span className="mono faint small">{active ? 'active' : 'switch'}</span>
                 </button>
-              )}
-            </div>
-          ))}
+              );
+            })}
+          </div>
+          <p className="hint">
+            Click a key to analyze the progression there. Absolute chord names stay put; Roman numerals still
+            transpose with the key.
+          </p>
+        </div>
+      )}
+
+      <div className="panel">
+        <div className="panel-title">Progression</div>
+        <div className="chip-row">
+          {progression.map((token, i) => {
+            const isAbsolute = isChordSymbolToken(token);
+            const symbol = chords[i] || '';
+            const numeral = analyses[i]?.analysis.numeral || '?';
+            return (
+              <div key={i} className={shownIndex === i ? 'numeral is-active' : 'numeral'}>
+                {isAbsolute ? (
+                  <span className="mono numeral-input numeral-static" aria-label={`Chord ${i + 1}`}>
+                    {symbol || token}
+                  </span>
+                ) : (
+                  <input
+                    value={token}
+                    onChange={(e) => editNumeral(i, e.target.value)}
+                    className="control numeral-input"
+                    aria-label={`Chord ${i + 1} numeral`}
+                  />
+                )}
+                <span className="mono faint small" title={analyses[i]?.analysis.label}>
+                  {isAbsolute ? numeral : symbol || '?'}
+                </span>
+                <button type="button" onClick={() => showStep(i)} className="link" disabled={!symbol}>
+                  {isAbsolute ? 'Show' : symbol || '?'}
+                </button>
+                {progression.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    aria-label={`Remove chord ${i + 1}`}
+                    onClick={() => onProgressionChange(progression.filter((_, index) => index !== i))}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            );
+          })}
           <button type="button" onClick={() => onProgressionChange([...progression, 'I'])} className="btn">
-            + Add
+            + Add numeral
           </button>
           {progression.length > 1 && (
             <button type="button" onClick={() => onProgressionChange(progression.slice(0, -1))} className="btn">
@@ -269,15 +362,107 @@ export function Progressions({
         </div>
         {chords.some((chord) => chord === '') && (
           <p className="hint" role="status">
-            A ? means that numeral is not recognized. Try I, ii, V7, vii°, bVII, ii°7, or viidim7.
+            A ? means that numeral is not recognized. Try I, ii, V7, vii°, bVII, ii°7, V7/ii, or viidim7.
           </p>
         )}
+
+        <div className="chord-name-entry">
+          <label className="field-inline chord-name-field">
+            Add chord by name
+            <span className="chord-name-controls">
+              <input
+                value={chordInput}
+                onChange={(e) => {
+                  setChordInput(e.target.value);
+                  setChordError('');
+                  setShowCompletions(true);
+                }}
+                onFocus={() => setShowCompletions(true)}
+                onBlur={() => {
+                  // Delay so a completion click registers before the list closes.
+                  window.setTimeout(() => setShowCompletions(false), 120);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addChordSymbol(chordInput);
+                  } else if (e.key === 'Escape') {
+                    setShowCompletions(false);
+                  }
+                }}
+                className="control"
+                placeholder="Dm, Edim, Am/F#, Fmaj7…"
+                aria-label="Chord name"
+                aria-autocomplete="list"
+                aria-expanded={showCompletions}
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+              <button type="button" className="btn btn-primary" onClick={() => addChordSymbol(chordInput)}>
+                Add
+              </button>
+            </span>
+          </label>
+          {showCompletions && completions.length > 0 && (
+            <div className="chip-row chord-completions" role="listbox" aria-label="Chord suggestions">
+              {completions.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className="chip"
+                  role="option"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => addChordSymbol(c)}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+          {chordError && (
+            <p className="hint chord-error" role="status">
+              {chordError}
+            </p>
+          )}
+        </div>
+
         <p className="hint">
-          Edit numerals (e.g. I, ii, V7, vii°, bVII). vii° is a diminished triad, iiø7 and ii°7 are
-          half-diminished (m7b5), and viidim7 is fully diminished (dim7). Click a chord name to show it on the
-          fretboard.
+          Edit numerals (e.g. I, ii, V7, vii°, bVII, V7/ii) or type chord names. vii° is a diminished triad, iiø7 and
+          ii°7 are half-diminished (m7b5), and viidim7 is fully diminished (dim7). Each card shows the chord and its
+          function in the active key — including secondary dominants and borrowed chords.
         </p>
       </div>
+
+      {suggestions.length > 0 && (
+        <div className="panel">
+          <div className="panel-title">Suggested next chords</div>
+          <div className="stack-sm">
+            {SUGGESTION_GROUPS.map((group) => {
+              const items = suggestions.filter((s) => s.category === group.id);
+              if (items.length === 0) return null;
+              return (
+                <div key={group.id}>
+                  <div className="suggestion-group-label">{group.title}</div>
+                  <div className="chip-row">
+                    {items.map((s) => (
+                      <button
+                        key={`${s.category}-${s.symbol}-${s.reason}`}
+                        type="button"
+                        className="chip suggestion-chip"
+                        onClick={() => appendSuggestion(s.symbol)}
+                      >
+                        <span>{s.symbol}</span>
+                        <span className="mono faint small">{s.reason}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <ChordView
         chordSymbol={selectedChord}
