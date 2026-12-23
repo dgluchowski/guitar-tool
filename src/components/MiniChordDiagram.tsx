@@ -13,6 +13,9 @@ interface Props {
  * Shows muted strings as ×, open as o, fretted dots for the grip.
  */
 export function MiniChordDiagram({ shape, windowFrets = 4, className = '', label }: Props) {
+  const width = 80;
+  const height = 96;
+
   if (!shape) {
     return (
       <div className={`mini-chord is-empty ${className}`.trim()} aria-hidden="true">
@@ -25,14 +28,14 @@ export function MiniChordDiagram({ shape, windowFrets = 4, className = '', label
   const fretted = shape.frets.filter((f): f is number => f != null && f > 0);
   const lowest = fretted.length ? Math.min(...fretted) : 0;
   const base = lowest <= 1 ? 0 : Math.max(1, lowest);
-  const width = 52;
-  const height = 64;
-  const padX = 8;
-  const padY = 14;
-  const gridW = width - padX * 2;
-  const gridH = height - padY - 8;
+  const padX = base > 0 ? 18 : 12;
+  const padY = 22;
+  const padBottom = 10;
+  const gridW = width - padX - 10;
+  const gridH = height - padY - padBottom;
   const stringGap = stringCount > 1 ? gridW / (stringCount - 1) : 0;
   const fretGap = gridH / windowFrets;
+  const markY = padY - 8;
 
   const dotY = (fret: number): number | null => {
     if (fret <= 0) return null;
@@ -50,8 +53,9 @@ export function MiniChordDiagram({ shape, windowFrets = 4, className = '', label
       role="img"
       aria-label={label ?? `Voicing at fret ${shape.baseFret}`}
     >
+      <rect x="0.75" y="0.75" width={width - 1.5} height={height - 1.5} rx="6" className="mini-chord-board" />
       {base > 0 && (
-        <text x={2} y={padY - 2} className="mini-chord-base">
+        <text x={4} y={padY + fretGap * 0.62} className="mini-chord-base">
           {base}
         </text>
       )}
@@ -61,7 +65,7 @@ export function MiniChordDiagram({ shape, windowFrets = 4, className = '', label
           <line
             key={`fret-${i}`}
             x1={padX}
-            x2={width - padX}
+            x2={padX + gridW}
             y1={y}
             y2={y}
             className={base === 0 && i === 0 ? 'mini-chord-nut' : 'mini-chord-fret'}
@@ -76,13 +80,15 @@ export function MiniChordDiagram({ shape, windowFrets = 4, className = '', label
           <g key={`str-${s}`}>
             <line x1={x} x2={x} y1={padY} y2={padY + gridH} className="mini-chord-string" />
             {fret == null ? (
-              <text x={x} y={padY - 4} textAnchor="middle" className="mini-chord-mute">
+              <text x={x} y={markY} textAnchor="middle" className="mini-chord-mute">
                 ×
               </text>
             ) : fret === 0 ? (
-              <circle cx={x} cy={padY - 5} r={2.4} className="mini-chord-open" />
+              <text x={x} y={markY} textAnchor="middle" className="mini-chord-open">
+                o
+              </text>
             ) : y != null ? (
-              <circle cx={x} cy={y} r={3.4} className="mini-chord-dot" />
+              <circle cx={x} cy={y} r={4.4} className="mini-chord-dot" />
             ) : null}
           </g>
         );

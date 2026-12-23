@@ -64,6 +64,8 @@ describe('practice screens', () => {
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain('▶ Play E4');
     expect(html).toContain('>Auto<');
+    expect(html.indexOf('role="meter"')).toBeGreaterThan(-1);
+    expect(html.indexOf('role="meter"')).toBeLessThan(html.indexOf('Options'));
   });
 
   it('numbers strings from thick to thin and explains an empty natural window', () => {
@@ -111,6 +113,32 @@ describe('practice screens', () => {
     expect(html).toContain('aria-label="Decrease tempo"');
     expect(html).toContain('type="number"');
     expect(html).toContain('max="200"');
+  });
+
+  it('shows the last progression chord on the fretboard and one preview button per suggestion', () => {
+    const html = renderToStaticMarkup(
+      <Progressions
+        tuning={STANDARD}
+        leftHanded={false}
+        numFrets={15}
+        keyTonic="D"
+        keyMode="major"
+        progression={['Em7', 'A7']}
+        selectedChord="C"
+        onSelectChord={noop}
+        onKeyChange={noop}
+        onProgressionChange={noop}
+      />,
+    );
+    expect(html).toContain('class="title">A7<');
+    expect(html).not.toContain('class="title">C<');
+    expect(html).toContain('aria-label="Preview D"');
+    expect(html).not.toContain('Hear D alone');
+    expect(html).not.toContain('Hear this chord alone');
+    const previewButtons = html.match(/aria-label="Preview /g) ?? [];
+    const suggestionAdds = html.match(/class="btn btn-primary btn-sm">Add</g) ?? [];
+    expect(previewButtons.length).toBeGreaterThan(0);
+    expect(previewButtons.length).toBe(suggestionAdds.length);
   });
 
   it('loops a lesson player without restarting when only the tempo would have changed', () => {

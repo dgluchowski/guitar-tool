@@ -62,7 +62,6 @@ export function Progressions({
   keyTonic,
   keyMode,
   progression,
-  selectedChord,
   onSelectChord,
   onKeyChange,
   onProgressionChange,
@@ -277,6 +276,11 @@ export function Progressions({
     });
     setPinnedIndex(index);
     onSelectChord(symbol);
+    const nextShape = pool[next];
+    if (nextShape) {
+      stopAll();
+      void playChord(notesForSymbol(symbol, nextShape, tuning));
+    }
   };
 
   const suggestionShape = (s: NextChordSuggestion) => {
@@ -289,10 +293,16 @@ export function Progressions({
     const pool = listNeckVoicings(symbol, tuning, numFrets);
     if (!pool.length) return;
     const current = clampVoicingIndex(suggestionVoicing[symbol] ?? 0, pool.length);
+    const next = clampVoicingIndex(current + delta, pool.length);
     setSuggestionVoicing((prev) => ({
       ...prev,
-      [symbol]: clampVoicingIndex(current + delta, pool.length),
+      [symbol]: next,
     }));
+    const nextShape = pool[next];
+    if (nextShape) {
+      stopAll();
+      void playChord(notesForSymbol(symbol, nextShape, tuning));
+    }
   };
 
   const previewSuggestion = async (s: NextChordSuggestion) => {
@@ -316,15 +326,13 @@ export function Progressions({
     });
   };
 
-  const hearSuggestionOnly = async (s: NextChordSuggestion) => {
-    const { shape } = suggestionShape(s);
-    stopAll();
-    setPreviewing(s.symbol);
-    await playChord(notesForSymbol(s.symbol, shape, tuning));
-  };
-
-  const shownIndex = isPlaying && playingIndex >= 0 && !previewing ? playingIndex : pinnedIndex;
+  const lastChordIndex = chords.reduce((found, symbol, i) => (symbol ? i : found), -1);
+  const shownIndex =
+    isPlaying && playingIndex >= 0 && !previewing
+      ? playingIndex
+      : pinnedIndex ?? (lastChordIndex >= 0 ? lastChordIndex : null);
   const overrideShape = shownIndex != null ? progressionShapes[shownIndex] ?? null : null;
+  const boardChord = shownIndex != null && chords[shownIndex] ? chords[shownIndex] : '';
 
   return (
     <div className="stack">
@@ -532,15 +540,6 @@ export function Progressions({
                     </button>
                     <button
                       type="button"
-                      className="btn btn-sm"
-                      aria-label={`Hear ${s.symbol} alone`}
-                      title="Hear this chord alone"
-                      onClick={() => void hearSuggestionOnly(s)}
-                    >
-                      ♪
-                    </button>
-                    <button
-                      type="button"
                       className="btn btn-primary btn-sm"
                       onClick={() => appendSuggestion(s.symbol, suggestionVoicing[s.symbol] ?? idx)}
                     >
@@ -685,9 +684,9 @@ export function Progressions({
         </div>
       </details>
 
-      {progression.length > 0 && (
+      {progression.length > 0 && boardChord && (
         <ChordView
-          chordSymbol={shownIndex != null && chords[shownIndex] ? chords[shownIndex] : selectedChord}
+          chordSymbol={boardChord}
           tuning={tuning}
           leftHanded={leftHanded}
           numFrets={numFrets}

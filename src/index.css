@@ -1241,7 +1241,7 @@ input[type="range"] {
 }
 
 .progression-chips .numeral {
-  min-width: 5.5rem;
+  min-width: 6.4rem;
 }
 
 .voicing-stepper {
@@ -1331,33 +1331,40 @@ input[type="range"] {
   overflow: visible;
 }
 
+.mini-chord-board {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 1.25;
+}
+
 .mini-chord.is-empty {
-  width: 52px;
-  height: 64px;
+  width: 80px;
+  height: 96px;
   display: grid;
   place-items: center;
-  color: var(--ink-tertiary);
-  border: 1px dashed var(--line);
+  color: var(--ink-secondary);
+  border: 1px dashed var(--line-strong);
   border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 
 .mini-chord-empty {
-  font-size: 0.85rem;
+  font-size: 0.95rem;
 }
 
 .mini-chord-nut {
   stroke: var(--ink);
-  stroke-width: 2.5;
+  stroke-width: 4.6;
 }
 
 .mini-chord-fret {
-  stroke: var(--line);
-  stroke-width: 1;
+  stroke: var(--ink-secondary);
+  stroke-width: 1.35;
 }
 
 .mini-chord-string {
-  stroke: var(--string, #8a8378);
-  stroke-width: 1;
+  stroke: var(--ink);
+  stroke-width: 1.45;
 }
 
 .mini-chord-dot {
@@ -1365,19 +1372,22 @@ input[type="range"] {
 }
 
 .mini-chord-open {
-  fill: none;
-  stroke: var(--ink-secondary);
-  stroke-width: 1.25;
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-sans);
 }
 
 .mini-chord-mute {
-  fill: var(--ink-tertiary);
-  font-size: 8px;
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .mini-chord-base {
-  fill: var(--ink-secondary);
-  font-size: 8px;
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
   font-family: var(--font-mono);
 }
 
