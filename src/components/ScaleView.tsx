@@ -123,28 +123,33 @@ export function ScaleView({ root, scaleType, tuning, leftHanded, numFrets }: Pro
             </button>
           ))}
         </div>
-        <label className="field-inline ml-auto">
-          Position
-          <select value={safePos} onChange={(e) => setPosIdx(Number(e.target.value))} className="control">
-            {positions.map((p, i) => (
-              <option key={p.id} value={i}>
-                {positionOptionLabel(p)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field-inline">
-          Chord
-          <select value={safeChord} onChange={(e) => setChordIdx(Number(e.target.value))} className="control">
-            <option value={0}>All scale tones</option>
-            {chords.map((chord, i) => (
-              <option key={`${chord.degree}-${chord.symbol}`} value={i + 1}>
-                {chord.degree} · {spellChordSymbol(chord.symbol, useFlats)}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
+      <details className="panel options-panel">
+        <summary className="options-summary">Options</summary>
+        <div className="toolbar options-body">
+          <label className="field-inline">
+            Position
+            <select value={safePos} onChange={(e) => setPosIdx(Number(e.target.value))} className="control">
+              {positions.map((p, i) => (
+                <option key={p.id} value={i}>
+                  {positionOptionLabel(p)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field-inline">
+            Chord
+            <select value={safeChord} onChange={(e) => setChordIdx(Number(e.target.value))} className="control">
+              <option value={0}>All scale tones</option>
+              {chords.map((chord, i) => (
+                <option key={`${chord.degree}-${chord.symbol}`} value={i + 1}>
+                  {chord.degree} · {spellChordSymbol(chord.symbol, useFlats)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </details>
 
       <div className="panel">
         <Fretboard

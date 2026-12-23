@@ -113,29 +113,29 @@ export function Tuner({ tuning }: Props) {
             {status === 'starting' ? 'Starting…' : '● Start microphone'}
           </button>
         )}
-        <label className="field-inline" title="Boost a quiet input (e.g. an unplugged electric). Lower it if the reading jumps around.">
-          Sensitivity
-          <input
-            type="range"
-            min={1}
-            max={10}
-            step={0.5}
-            value={gain}
-            onChange={(e) => setGain(Number(e.target.value))}
-          />
-          <span className="mono bpm">{gain}×</span>
-        </label>
         {referenceNote && (
           <button type="button" className="btn" onClick={playReference}>
             ▶ Play {referenceNote}
           </button>
         )}
       </div>
-      <p className="muted">
-        {targetNote
-          ? `Locked to ${targetNote} — tune that string until the dot is centered and green.`
-          : 'Pick a string below to lock onto it, or leave on Auto and play one string at a time. Audio stays on your device.'}
-      </p>
+      <details className="panel options-panel">
+        <summary className="options-summary">Options</summary>
+        <div className="toolbar options-body">
+          <label className="field-inline" title="Boost a quiet input (e.g. an unplugged electric). Lower it if the reading jumps around.">
+            Sensitivity
+            <input
+              type="range"
+              min={1}
+              max={10}
+              step={0.5}
+              value={gain}
+              onChange={(e) => setGain(Number(e.target.value))}
+            />
+            <span className="mono bpm">{gain}×</span>
+          </label>
+        </div>
+      </details>
 
       {error && (
         <div role="alert" className="alert">

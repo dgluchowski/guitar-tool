@@ -1,20 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ChordView from './ChordView';
+import MiniChordDiagram from './MiniChordDiagram';
+import TempoControl from './TempoControl';
 import { ROOTS, rootOptionLabel } from '../utils/catalog';
-import { isChordSymbolToken, parseChordSymbol, suggestChordCompletions } from '../utils/chordSymbol';
+import { isChordSymbolToken, suggestChordCompletions } from '../utils/chordSymbol';
 import {
   analyzeProgression,
   inferKeys,
   resolveMixedProgression,
-  suggestNextChords,
   type NextChordSuggestion,
 } from '../utils/harmonicAnalysis';
 import type { KeyMode } from '../utils/keys';
-import { notesForChord, selectProgressionVoicings, voicePitchClasses, type NeckZoneChoice } from '../utils/engine';
-import { noteAtFret } from '../utils/notes';
-import { playProgression, stopAll } from '../utils/audio';
+import { notesForChord, voicePitchClasses, type NeckZoneChoice } from '../utils/engine';
+import { playChord, playProgression, stopAll } from '../utils/audio';
 import { progressionPlaybackKey } from '../utils/playbackKey';
-import TempoControl from './TempoControl';
+import {
+  SUGGESTION_PREVIEW_COUNT,
+  buildPreviewSteps,
+  clampVoicingIndex,
+  frettedNotesForShape,
+  listNeckVoicings,
+  parseProgressionEntry,
+  plainLanguageRole,
+  rankedSuggestionList,
+  resolveProgressionShapes,
+  suggestionNoteNames,
+} from '../utils/progressionUi';
 
 interface Props {
   tuning: string[];
@@ -38,11 +49,11 @@ const PRESETS: { label: string; numerals: string[] }[] = [
   { label: '12-bar blues', numerals: ['I', 'I', 'I', 'I', 'IV', 'IV', 'I', 'I', 'V', 'IV', 'I', 'V'] },
 ];
 
-const SUGGESTION_GROUPS: { id: NextChordSuggestion['category']; title: string }[] = [
-  { id: 'diatonic', title: 'Diatonic / resolutions' },
-  { id: 'secondary', title: 'Secondary & passing' },
-  { id: 'borrowed', title: 'Borrowed / color' },
-];
+function notesForSymbol(symbol: string, shape: ReturnType<typeof listNeckVoicings>[number] | null, tuning: string[]): string[] {
+  if (shape) return frettedNotesForShape(shape, tuning);
+  const set = notesForChord(symbol);
+  return set.pitches.length ? voicePitchClasses(set.pitches.map((p) => p.pc)) : [];
+}
 
 export function Progressions({
   tuning,
@@ -67,6 +78,11 @@ export function Progressions({
   const [chordInput, setChordInput] = useState('');
   const [chordError, setChordError] = useState('');
   const [showCompletions, setShowCompletions] = useState(false);
+  const [keyLocked, setKeyLocked] = useState(false);
+  const [showMoreSuggestions, setShowMoreSuggestions] = useState(false);
+  const [voicingIndexes, setVoicingIndexes] = useState<(number | null)[]>([]);
+  const [suggestionVoicing, setSuggestionVoicing] = useState<Record<string, number>>({});
+  const [previewing, setPreviewing] = useState<string | null>(null);
 
   const chords = useMemo(
     () => resolveMixedProgression(progression, keyTonic, keyMode),
@@ -80,14 +96,30 @@ export function Progressions({
 
   const inferredKeys = useMemo(() => inferKeys(chords.filter(Boolean)), [chords]);
 
+  // Follow the best inferred key until the user locks a key for suggestions.
+  const inferredSignature = inferredKeys.map((k) => `${k.tonic}:${k.mode}`).join('|');
+  useEffect(() => {
+    if (keyLocked || !inferredKeys[0]) return;
+    const best = inferredKeys[0];
+    if (best.tonic === keyTonic && best.mode === keyMode) return;
+    onKeyChange({ keyTonic: best.tonic, keyMode: best.mode });
+  }, [inferredSignature, keyLocked]); // eslint-disable-line react-hooks/exhaustive-deps -- follow inference, not every parent callback
+
+  const filledChords = useMemo(() => chords.filter(Boolean), [chords]);
   const suggestions = useMemo(
-    () => suggestNextChords(chords.filter(Boolean), keyTonic, keyMode, 14),
-    [chords, keyTonic, keyMode],
+    () =>
+      filledChords.length
+        ? rankedSuggestionList(filledChords, keyTonic, keyMode, { limit: 14, keyLock: keyLocked })
+        : [],
+    [filledChords, keyTonic, keyMode, keyLocked],
   );
+
+  const visibleSuggestions = showMoreSuggestions
+    ? suggestions
+    : suggestions.slice(0, SUGGESTION_PREVIEW_COUNT);
 
   const completions = useMemo(() => suggestChordCompletions(chordInput, 8), [chordInput]);
 
-  // Which preset (if any) the current numerals match, so the dropdown shows it.
   const currentPreset = useMemo(
     () =>
       PRESETS.find(
@@ -96,17 +128,21 @@ export function Progressions({
     [progression],
   );
 
+  // Keep voicing index list aligned with progression length.
+  if (voicingIndexes.length !== progression.length) {
+    setVoicingIndexes((prev) => {
+      const next = progression.map((_, i) => prev[i] ?? null);
+      return next;
+    });
+  }
+
   const progressionShapes = useMemo(
-    () => selectProgressionVoicings(chords, tuning, numFrets, neck),
-    [chords, tuning, numFrets, neck],
+    () => resolveProgressionShapes(chords, tuning, numFrets, neck, voicingIndexes),
+    [chords, tuning, numFrets, neck, voicingIndexes],
   );
 
   useEffect(() => () => stopAll(), []);
 
-  // Stop a running progression when the notes it was scheduled with change.
-  // The flag is cleared during render (same pattern as a changed chord resetting
-  // its voicing) and the effect performs the actual stop, only while playing.
-  // Tempo stays out of this key. Dragging BPM must not stop a progression that is already playing.
   const playbackSettings = progressionPlaybackKey({ keyTonic, keyMode, neck, tuning, progression });
   const [trackedPlayback, setTrackedPlayback] = useState(playbackSettings);
   const isPlayingRef = useRef(isPlaying);
@@ -118,6 +154,7 @@ export function Progressions({
     if (isPlaying) {
       setIsPlaying(false);
       setPlayingIndex(-1);
+      setPreviewing(null);
     }
   }
   useEffect(() => {
@@ -126,20 +163,19 @@ export function Progressions({
     };
   }, [playbackSettings]);
 
+  const progressionNoteLists = useMemo(
+    () =>
+      chords.map((symbol, i) => {
+        if (!symbol) return [] as string[];
+        return notesForSymbol(symbol, progressionShapes[i], tuning);
+      }),
+    [chords, progressionShapes, tuning],
+  );
+
   const play = async () => {
-    const steps = chords.map((c, i) => {
-      const shape = progressionShapes[i];
-      if (shape) {
-        const notes = shape.positions
-          .slice()
-          .sort((a, b) => a.string - b.string)
-          .map((p) => noteAtFret(tuning[p.string], p.fret));
-        return { notes };
-      }
-      const set = notesForChord(c);
-      return { notes: set.pitches.length ? voicePitchClasses(set.pitches.map((p) => p.pc)) : [] };
-    });
+    const steps = buildPreviewSteps(progressionNoteLists, null);
     if (!steps.length) return;
+    setPreviewing(null);
     setIsPlaying(true);
     await playProgression(steps, {
       getBpm: () => bpmRef.current,
@@ -160,6 +196,7 @@ export function Progressions({
     stopAll();
     setIsPlaying(false);
     setPlayingIndex(-1);
+    setPreviewing(null);
   };
 
   const showStep = (index: number) => {
@@ -185,8 +222,8 @@ export function Progressions({
     onProgressionChange(next);
   };
 
-  const addChordSymbol = (raw: string) => {
-    const parsed = parseChordSymbol(raw);
+  const addEntry = (raw: string) => {
+    const parsed = parseProgressionEntry(raw, keyTonic, keyMode);
     if (!parsed.ok) {
       setChordError(parsed.error);
       return;
@@ -194,181 +231,196 @@ export function Progressions({
     setChordError('');
     setChordInput('');
     setShowCompletions(false);
-    onProgressionChange([...progression, parsed.chord.symbol]);
-    onSelectChord(parsed.chord.symbol);
+    setShowMoreSuggestions(false);
+    onProgressionChange([...progression, parsed.token]);
+    onSelectChord(parsed.symbol);
     setPinnedIndex(progression.length);
+    setVoicingIndexes((prev) => [...prev.slice(0, progression.length), null]);
   };
 
-  const appendSuggestion = (symbol: string) => {
+  const appendSuggestion = (symbol: string, voicingIndex?: number) => {
     onProgressionChange([...progression, symbol]);
     onSelectChord(symbol);
     setPinnedIndex(progression.length);
+    setShowMoreSuggestions(false);
+    setVoicingIndexes((prev) => [
+      ...prev.slice(0, progression.length),
+      voicingIndex != null ? voicingIndex : null,
+    ]);
   };
 
-  const shownIndex = isPlaying && playingIndex >= 0 ? playingIndex : pinnedIndex;
+  const removeAt = (index: number) => {
+    onProgressionChange(progression.filter((_, i) => i !== index));
+    setVoicingIndexes((prev) => prev.filter((_, i) => i !== index));
+    if (pinnedIndex === index) setPinnedIndex(null);
+    else if (pinnedIndex != null && pinnedIndex > index) setPinnedIndex(pinnedIndex - 1);
+  };
+
+  const stepProgressionVoicing = (index: number, delta: number) => {
+    const symbol = chords[index];
+    if (!symbol) return;
+    const pool = listNeckVoicings(symbol, tuning, numFrets);
+    if (!pool.length) return;
+    const current =
+      voicingIndexes[index] != null
+        ? clampVoicingIndex(voicingIndexes[index]!, pool.length)
+        : Math.max(
+            0,
+            pool.findIndex((s) => s === progressionShapes[index] || (progressionShapes[index] && s.baseFret === progressionShapes[index]!.baseFret && s.score === progressionShapes[index]!.score)),
+          );
+    const start = current >= 0 ? current : 0;
+    const next = clampVoicingIndex(start + delta, pool.length);
+    setVoicingIndexes((prev) => {
+      const copy = progression.map((_, i) => prev[i] ?? null);
+      copy[index] = next;
+      return copy;
+    });
+    setPinnedIndex(index);
+    onSelectChord(symbol);
+  };
+
+  const suggestionShape = (s: NextChordSuggestion) => {
+    const pool = listNeckVoicings(s.symbol, tuning, numFrets);
+    const idx = clampVoicingIndex(suggestionVoicing[s.symbol] ?? 0, pool.length || 1);
+    return { pool, idx, shape: pool[idx] ?? null };
+  };
+
+  const stepSuggestionVoicing = (symbol: string, delta: number) => {
+    const pool = listNeckVoicings(symbol, tuning, numFrets);
+    if (!pool.length) return;
+    const current = clampVoicingIndex(suggestionVoicing[symbol] ?? 0, pool.length);
+    setSuggestionVoicing((prev) => ({
+      ...prev,
+      [symbol]: clampVoicingIndex(current + delta, pool.length),
+    }));
+  };
+
+  const previewSuggestion = async (s: NextChordSuggestion) => {
+    const { shape } = suggestionShape(s);
+    const previewNotes = notesForSymbol(s.symbol, shape, tuning);
+    const steps = buildPreviewSteps(progressionNoteLists, previewNotes);
+    if (!steps.length) return;
+    setPreviewing(s.symbol);
+    setIsPlaying(true);
+    await playProgression(steps, {
+      getBpm: () => bpmRef.current,
+      beatsPerChord: 2,
+      getLoop: () => false,
+      onStep: (i) => {
+        setPlayingIndex(i);
+        if (i === -1) {
+          setIsPlaying(false);
+          setPreviewing(null);
+        }
+      },
+    });
+  };
+
+  const hearSuggestionOnly = async (s: NextChordSuggestion) => {
+    const { shape } = suggestionShape(s);
+    stopAll();
+    setPreviewing(s.symbol);
+    await playChord(notesForSymbol(s.symbol, shape, tuning));
+  };
+
+  const shownIndex = isPlaying && playingIndex >= 0 && !previewing ? playingIndex : pinnedIndex;
   const overrideShape = shownIndex != null ? progressionShapes[shownIndex] ?? null : null;
 
   return (
     <div className="stack">
-      <div className="panel toolbar">
-        <label className="field-inline">
-          Key
-          <select value={keyTonic} onChange={(e) => onKeyChange({ keyTonic: e.target.value })} className="control">
-            {ROOTS.map((r) => (
-              <option key={r} value={r}>
-                {rootOptionLabel(r)}
-              </option>
-            ))}
-          </select>
-          <select
-            value={keyMode}
-            onChange={(e) => onKeyChange({ keyMode: e.target.value as KeyMode })}
-            className="control"
-            aria-label="Key mode"
-          >
-            <option value="major">major</option>
-            <option value="minor">minor</option>
-          </select>
-        </label>
-
-        <label className="field-inline">
-          Preset
-          <select
-            value={currentPreset}
-            onChange={(e) => {
-              const p = PRESETS.find((x) => x.label === e.target.value);
-              if (p) onProgressionChange(p.numerals);
-            }}
-            className="control"
-          >
-            <option value="">Choose…</option>
-            {PRESETS.map((p) => (
-              <option key={p.label} value={p.label}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="field-inline">
-          Neck
-          <select
-            value={neck}
-            onChange={(e) => setNeck(e.target.value as NeckZoneChoice)}
-            className="control"
-            aria-label="Neck zone"
-          >
-            <option value="open">Open / Low</option>
-            <option value="mid">Mid Neck (4–8)</option>
-            <option value="high">High Neck (8–12)</option>
-            <option value="smooth">Smooth Voice Leading</option>
-          </select>
-        </label>
-
-        <TempoControl value={bpm} min={40} max={200} onChange={setTempo} />
-
-        <label className="check">
-          <input type="checkbox" checked={loop} onChange={(e) => setLooping(e.target.checked)} />
-          Loop
-        </label>
-
-        {isPlaying ? (
-          <button type="button" onClick={stop} className="btn btn-danger">
-            ■ Stop
-          </button>
-        ) : (
-          <button type="button" onClick={play} className="btn btn-primary">
-            ▶ Play progression
-          </button>
-        )}
-      </div>
-
-      {inferredKeys.length > 0 && (
-        <div className="panel">
-          <div className="panel-title">Inferred keys</div>
-          <div className="chip-row" role="list">
-            {inferredKeys.map((k) => {
-              const active = k.tonic === keyTonic && k.mode === keyMode;
-              return (
-                <button
-                  key={k.label}
-                  type="button"
-                  role="listitem"
-                  className="chip"
-                  aria-pressed={active}
-                  onClick={() => onKeyChange({ keyTonic: k.tonic, keyMode: k.mode })}
-                >
-                  <span>{k.label}</span>
-                  <span className="mono faint small">{active ? 'active' : 'switch'}</span>
-                </button>
-              );
-            })}
+      <div className="panel stack-sm progression-start">
+        <div className="row-between">
+          <div className="panel-title" style={{ margin: 0 }}>
+            Progression
           </div>
-          <p className="hint">
-            Click a key to analyze the progression there. Absolute chord names stay put; Roman numerals still
-            transpose with the key.
-          </p>
+          <div className="toolbar">
+            {isPlaying ? (
+              <button type="button" onClick={stop} className="btn btn-danger btn-sm">
+                ■ Stop
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void play()}
+                className="btn btn-primary btn-sm"
+                disabled={!progressionNoteLists.some((n) => n.length)}
+              >
+                ▶ Play
+              </button>
+            )}
+          </div>
         </div>
-      )}
 
-      <div className="panel">
-        <div className="panel-title">Progression</div>
-        <div className="chip-row">
-          {progression.map((token, i) => {
-            const isAbsolute = isChordSymbolToken(token);
-            const symbol = chords[i] || '';
-            const numeral = analyses[i]?.analysis.numeral || '?';
-            return (
-              <div key={i} className={shownIndex === i ? 'numeral is-active' : 'numeral'}>
-                {isAbsolute ? (
-                  <span className="mono numeral-input numeral-static" aria-label={`Chord ${i + 1}`}>
-                    {symbol || token}
+        {progression.length > 0 && (
+          <div className="chip-row progression-chips">
+            {progression.map((token, i) => {
+              const isAbsolute = isChordSymbolToken(token);
+              const symbol = chords[i] || '';
+              const numeral = analyses[i]?.analysis.numeral || '?';
+              const shape = progressionShapes[i];
+              return (
+                <div key={i} className={shownIndex === i ? 'numeral is-active' : 'numeral'}>
+                  <MiniChordDiagram shape={shape} label={`${symbol || token} voicing`} />
+                  {isAbsolute ? (
+                    <span className="mono numeral-input numeral-static" aria-label={`Chord ${i + 1}`}>
+                      {symbol || token}
+                    </span>
+                  ) : (
+                    <input
+                      value={token}
+                      onChange={(e) => editNumeral(i, e.target.value)}
+                      className="control numeral-input"
+                      aria-label={`Chord ${i + 1} numeral`}
+                    />
+                  )}
+                  <span className="mono faint small" title={analyses[i]?.analysis.label}>
+                    {isAbsolute ? numeral : symbol || '?'}
                   </span>
-                ) : (
-                  <input
-                    value={token}
-                    onChange={(e) => editNumeral(i, e.target.value)}
-                    className="control numeral-input"
-                    aria-label={`Chord ${i + 1} numeral`}
-                  />
-                )}
-                <span className="mono faint small" title={analyses[i]?.analysis.label}>
-                  {isAbsolute ? numeral : symbol || '?'}
-                </span>
-                <button type="button" onClick={() => showStep(i)} className="link" disabled={!symbol}>
-                  {isAbsolute ? 'Show' : symbol || '?'}
-                </button>
-                {progression.length > 1 && (
+                  <div className="voicing-stepper" role="group" aria-label={`Voicing for chord ${i + 1}`}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      aria-label={`Lower voicing for chord ${i + 1}`}
+                      disabled={!symbol}
+                      onClick={() => stepProgressionVoicing(i, -1)}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      aria-label={`Raise voicing for chord ${i + 1}`}
+                      disabled={!symbol}
+                      onClick={() => stepProgressionVoicing(i, 1)}
+                    >
+                      ↑
+                    </button>
+                  </div>
+                  <button type="button" onClick={() => showStep(i)} className="link" disabled={!symbol}>
+                    {isAbsolute ? 'Show' : symbol || '?'}
+                  </button>
                   <button
                     type="button"
                     className="btn btn-sm"
                     aria-label={`Remove chord ${i + 1}`}
-                    onClick={() => onProgressionChange(progression.filter((_, index) => index !== i))}
+                    onClick={() => removeAt(i)}
                   >
                     ×
                   </button>
-                )}
-              </div>
-            );
-          })}
-          <button type="button" onClick={() => onProgressionChange([...progression, 'I'])} className="btn">
-            + Add numeral
-          </button>
-          {progression.length > 1 && (
-            <button type="button" onClick={() => onProgressionChange(progression.slice(0, -1))} className="btn">
-              − Remove
-            </button>
-          )}
-        </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {chords.some((chord) => chord === '') && (
           <p className="hint" role="status">
             A ? means that numeral is not recognized. Try I, ii, V7, vii°, bVII, ii°7, V7/ii, or viidim7.
           </p>
         )}
 
-        <div className="chord-name-entry">
+        <div className="chord-name-entry chord-name-entry-flush">
           <label className="field-inline chord-name-field">
-            Add chord by name
+            {progression.length === 0 ? 'Start with any chord' : 'Add chord'}
             <span className="chord-name-controls">
               <input
                 value={chordInput}
@@ -379,33 +431,33 @@ export function Progressions({
                 }}
                 onFocus={() => setShowCompletions(true)}
                 onBlur={() => {
-                  // Delay so a completion click registers before the list closes.
                   window.setTimeout(() => setShowCompletions(false), 120);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    addChordSymbol(chordInput);
+                    addEntry(chordInput);
                   } else if (e.key === 'Escape') {
                     setShowCompletions(false);
                   }
                 }}
                 className="control"
-                placeholder="Dm, Edim, Am/F#, Fmaj7…"
-                aria-label="Chord name"
+                placeholder="Dm, Em7, A7, Edim, Am/F#, ii, V7…"
+                aria-label="Chord name or Roman numeral"
                 aria-autocomplete="list"
                 aria-expanded={showCompletions}
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
+                autoFocus
               />
-              <button type="button" className="btn btn-primary" onClick={() => addChordSymbol(chordInput)}>
+              <button type="button" className="btn btn-primary" onClick={() => addEntry(chordInput)}>
                 Add
               </button>
             </span>
           </label>
-          {showCompletions && completions.length > 0 && (
-            <div className="chip-row chord-completions" role="listbox" aria-label="Chord suggestions">
+          {showCompletions && chordInput.trim() && completions.length > 0 && (
+            <div className="chip-row chord-completions" role="listbox" aria-label="Chord completions">
               {completions.map((c) => (
                 <button
                   key={c}
@@ -413,7 +465,7 @@ export function Progressions({
                   className="chip"
                   role="option"
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => addChordSymbol(c)}
+                  onClick={() => addEntry(c)}
                 >
                   {c}
                 </button>
@@ -426,52 +478,223 @@ export function Progressions({
             </p>
           )}
         </div>
-
-        <p className="hint">
-          Edit numerals (e.g. I, ii, V7, vii°, bVII, V7/ii) or type chord names. vii° is a diminished triad, iiø7 and
-          ii°7 are half-diminished (m7b5), and viidim7 is fully diminished (dim7). Each card shows the chord and its
-          function in the active key — including secondary dominants and borrowed chords.
-        </p>
       </div>
 
       {suggestions.length > 0 && (
-        <div className="panel">
-          <div className="panel-title">Suggested next chords</div>
-          <div className="stack-sm">
-            {SUGGESTION_GROUPS.map((group) => {
-              const items = suggestions.filter((s) => s.category === group.id);
-              if (items.length === 0) return null;
+        <div className="panel stack-sm">
+          <div className="panel-title">Suggested next</div>
+          <ul className="suggestion-list">
+            {visibleSuggestions.map((s) => {
+              const { pool, idx, shape } = suggestionShape(s);
+              const notes = suggestionNoteNames(s.symbol, keyTonic, tuning);
+              const role = plainLanguageRole(s.reason, s.category);
               return (
-                <div key={group.id}>
-                  <div className="suggestion-group-label">{group.title}</div>
-                  <div className="chip-row">
-                    {items.map((s) => (
-                      <button
-                        key={`${s.category}-${s.symbol}-${s.reason}`}
-                        type="button"
-                        className="chip suggestion-chip"
-                        onClick={() => appendSuggestion(s.symbol)}
-                      >
-                        <span>{s.symbol}</span>
-                        <span className="mono faint small">{s.reason}</span>
-                      </button>
-                    ))}
+                <li key={`${s.category}-${s.symbol}-${s.reason}`} className="suggestion-row">
+                  <MiniChordDiagram shape={shape} label={`${s.symbol} diagram`} />
+                  <div className="suggestion-copy">
+                    <div className="suggestion-head">
+                      <span className="suggestion-symbol">{s.symbol}</span>
+                      <span className="mono faint small">{s.reason}</span>
+                    </div>
+                    <div className="suggestion-role">{role}</div>
+                    <div className="mono faint small">{notes.join(' · ')}</div>
                   </div>
-                </div>
+                  <div className="voicing-stepper" role="group" aria-label={`${s.symbol} voicing`}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      aria-label={`Lower ${s.symbol} voicing`}
+                      disabled={pool.length < 2}
+                      onClick={() => stepSuggestionVoicing(s.symbol, -1)}
+                    >
+                      ↓
+                    </button>
+                    <span className="faint small mono">{pool.length ? `${idx + 1}/${pool.length}` : '—'}</span>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      aria-label={`Raise ${s.symbol} voicing`}
+                      disabled={pool.length < 2}
+                      onClick={() => stepSuggestionVoicing(s.symbol, 1)}
+                    >
+                      ↑
+                    </button>
+                  </div>
+                  <div className="suggestion-actions">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      aria-label={`Preview ${s.symbol}`}
+                      title="Hear in context after the progression"
+                      onClick={() => void previewSuggestion(s)}
+                    >
+                      ▶
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      aria-label={`Hear ${s.symbol} alone`}
+                      title="Hear this chord alone"
+                      onClick={() => void hearSuggestionOnly(s)}
+                    >
+                      ♪
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => appendSuggestion(s.symbol, suggestionVoicing[s.symbol] ?? idx)}
+                    >
+                      Add
+                    </button>
+                  </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
+          {suggestions.length > SUGGESTION_PREVIEW_COUNT && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => setShowMoreSuggestions((v) => !v)}
+            >
+              {showMoreSuggestions ? 'Show fewer' : `More (${suggestions.length - SUGGESTION_PREVIEW_COUNT})`}
+            </button>
+          )}
         </div>
       )}
 
-      <ChordView
-        chordSymbol={selectedChord}
-        tuning={tuning}
-        leftHanded={leftHanded}
-        numFrets={numFrets}
-        overrideShape={overrideShape}
-        onOverrideClear={() => setPinnedIndex(null)}
-      />
+      <details className="panel options-panel">
+        <summary className="options-summary">Options</summary>
+        <div className="stack-sm options-body">
+          <div className="toolbar">
+            <label className="field-inline">
+              Key
+              <select
+                value={keyTonic}
+                onChange={(e) => {
+                  setKeyLocked(true);
+                  onKeyChange({ keyTonic: e.target.value });
+                }}
+                className="control"
+              >
+                {ROOTS.map((r) => (
+                  <option key={r} value={r}>
+                    {rootOptionLabel(r)}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={keyMode}
+                onChange={(e) => {
+                  setKeyLocked(true);
+                  onKeyChange({ keyMode: e.target.value as KeyMode });
+                }}
+                className="control"
+                aria-label="Key mode"
+              >
+                <option value="major">major</option>
+                <option value="minor">minor</option>
+              </select>
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={keyLocked}
+                onChange={(e) => setKeyLocked(e.target.checked)}
+              />
+              Only suggest chords from this key
+            </label>
+          </div>
+
+          {inferredKeys.length > 0 && (
+            <div>
+              <div className="suggestion-group-label">Inferred keys</div>
+              <div className="chip-row" role="list">
+                {inferredKeys.map((k) => {
+                  const active = k.tonic === keyTonic && k.mode === keyMode;
+                  return (
+                    <button
+                      key={k.label}
+                      type="button"
+                      role="listitem"
+                      className="chip"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setKeyLocked(true);
+                        onKeyChange({ keyTonic: k.tonic, keyMode: k.mode });
+                      }}
+                    >
+                      <span>{k.label}</span>
+                      <span className="mono faint small">{active ? 'active' : 'switch'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="toolbar">
+            <label className="field-inline">
+              Preset
+              <select
+                value={currentPreset}
+                onChange={(e) => {
+                  const p = PRESETS.find((x) => x.label === e.target.value);
+                  if (p) {
+                    onProgressionChange(p.numerals);
+                    setVoicingIndexes(p.numerals.map(() => null));
+                    setShowMoreSuggestions(false);
+                  }
+                }}
+                className="control"
+              >
+                <option value="">Choose…</option>
+                {PRESETS.map((p) => (
+                  <option key={p.label} value={p.label}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="field-inline">
+              Neck
+              <select
+                value={neck}
+                onChange={(e) => {
+                  setNeck(e.target.value as NeckZoneChoice);
+                  setVoicingIndexes(progression.map(() => null));
+                }}
+                className="control"
+                aria-label="Neck zone"
+              >
+                <option value="open">Open / Low</option>
+                <option value="mid">Mid Neck (4–8)</option>
+                <option value="high">High Neck (8–12)</option>
+                <option value="smooth">Smooth Voice Leading</option>
+              </select>
+            </label>
+
+            <TempoControl value={bpm} min={40} max={200} onChange={setTempo} />
+
+            <label className="check">
+              <input type="checkbox" checked={loop} onChange={(e) => setLooping(e.target.checked)} />
+              Loop
+            </label>
+          </div>
+        </div>
+      </details>
+
+      {progression.length > 0 && (
+        <ChordView
+          chordSymbol={shownIndex != null && chords[shownIndex] ? chords[shownIndex] : selectedChord}
+          tuning={tuning}
+          leftHanded={leftHanded}
+          numFrets={numFrets}
+          overrideShape={overrideShape}
+          onOverrideClear={() => setPinnedIndex(null)}
+        />
+      )}
     </div>
   );
 }

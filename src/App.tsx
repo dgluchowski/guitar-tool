@@ -154,30 +154,6 @@ export default function App() {
             </div>
           </div>
           <div className="header-actions">
-            <label className="field-inline">
-              Frets
-              <select
-                value={state.numFrets}
-                onChange={(e) => update({ numFrets: Number(e.target.value) })}
-                className="control"
-                aria-label="Number of frets"
-              >
-                {FRET_COUNTS.map((count) => (
-                  <option key={count} value={count}>
-                    {count}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              onClick={() => update({ leftHanded: !state.leftHanded })}
-              className="btn"
-              aria-pressed={state.leftHanded}
-              aria-label={`Handedness: ${state.leftHanded ? 'left-handed' : 'right-handed'}. Click to toggle.`}
-            >
-              {state.leftHanded ? '🎸 Left' : '🎸 Right'}
-            </button>
             <button
               type="button"
               onClick={toggleTheme}
@@ -185,7 +161,7 @@ export default function App() {
               aria-pressed={dark}
               aria-label={`Theme: ${dark ? 'dark' : 'light'}. Click to toggle.`}
             >
-              {dark ? '🌙 Dark' : '☀️ Light'}
+              {dark ? 'Dark' : 'Light'}
             </button>
             {manualLink ? (
               <ManualLinkField
@@ -201,14 +177,43 @@ export default function App() {
           </div>
         </header>
 
-        <div className="panel mb">
-          <TuningSelector
-            tuning={state.tuning}
-            onChange={(tuning) => update({ tuning })}
-            custom={state.custom}
-            onCustomChange={(custom) => update({ custom })}
-          />
-        </div>
+        <details className="panel mb options-panel">
+          <summary className="options-summary">Tuning &amp; display</summary>
+          <div className="stack-sm options-body">
+            <div className="toolbar">
+              <label className="field-inline">
+                Frets
+                <select
+                  value={state.numFrets}
+                  onChange={(e) => update({ numFrets: Number(e.target.value) })}
+                  className="control"
+                  aria-label="Number of frets"
+                >
+                  {FRET_COUNTS.map((count) => (
+                    <option key={count} value={count}>
+                      {count}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                onClick={() => update({ leftHanded: !state.leftHanded })}
+                className="btn"
+                aria-pressed={state.leftHanded}
+                aria-label={`Handedness: ${state.leftHanded ? 'left-handed' : 'right-handed'}. Click to toggle.`}
+              >
+                {state.leftHanded ? 'Left-handed' : 'Right-handed'}
+              </button>
+            </div>
+            <TuningSelector
+              tuning={state.tuning}
+              onChange={(tuning) => update({ tuning })}
+              custom={state.custom}
+              onCustomChange={(custom) => update({ custom })}
+            />
+          </div>
+        </details>
 
         <nav aria-label="Views" className="tabs">
           {TABS.map((t) => (

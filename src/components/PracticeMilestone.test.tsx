@@ -107,6 +107,7 @@ describe('practice screens', () => {
     expect(html).toContain('aria-label="Remove chord 3"');
     expect(html).toContain('>?</button>');
     expect(html).toContain('A ? means that numeral is not recognized');
+    expect(html).toContain('Options');
     expect(html).toContain('aria-label="Decrease tempo"');
     expect(html).toContain('type="number"');
     expect(html).toContain('max="200"');

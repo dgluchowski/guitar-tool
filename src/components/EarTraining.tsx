@@ -38,53 +38,57 @@ export function EarTraining() {
           </button>
         ))}
       </div>
-      <p className="muted">{exercise.blurb}</p>
+      <details className="panel options-panel">
+        <summary className="options-summary">Options</summary>
+        <div className="stack-sm options-body">
+          <p className="muted hint-flush">{exercise.blurb}</p>
+          <div className="toolbar">
+            <label className="field-inline">
+              Difficulty
+              <select
+                value={settings.difficulty}
+                onChange={(e) => update({ difficulty: e.target.value as Difficulty })}
+                className="control"
+              >
+                {exercise.difficulties.map((d) => (
+                  <option key={d} value={d}>
+                    {DIFF_LABELS[d]}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-      <div className="panel toolbar">
-        <label className="field-inline">
-          Difficulty
-          <select
-            value={settings.difficulty}
-            onChange={(e) => update({ difficulty: e.target.value as Difficulty })}
-            className="control"
-          >
-            {exercise.difficulties.map((d) => (
-              <option key={d} value={d}>
-                {DIFF_LABELS[d]}
-              </option>
-            ))}
-          </select>
-        </label>
+            {exercise.controls.direction && (
+              <label className="field-inline">
+                Direction
+                <select
+                  value={settings.direction}
+                  onChange={(e) => update({ direction: e.target.value as Direction })}
+                  className="control"
+                >
+                  <option value="asc">Ascending</option>
+                  <option value="desc">Descending</option>
+                  <option value="harmonic">Harmonic (together)</option>
+                </select>
+              </label>
+            )}
 
-        {exercise.controls.direction && (
-          <label className="field-inline">
-            Direction
-            <select
-              value={settings.direction}
-              onChange={(e) => update({ direction: e.target.value as Direction })}
-              className="control"
-            >
-              <option value="asc">Ascending</option>
-              <option value="desc">Descending</option>
-              <option value="harmonic">Harmonic (together)</option>
-            </select>
-          </label>
-        )}
+            {exercise.controls.arpeggio && (
+              <label className="check">
+                <input type="checkbox" checked={settings.arpeggio} onChange={(e) => update({ arpeggio: e.target.checked })} />
+                Arpeggiate (play notes one by one)
+              </label>
+            )}
 
-        {exercise.controls.arpeggio && (
-          <label className="check">
-            <input type="checkbox" checked={settings.arpeggio} onChange={(e) => update({ arpeggio: e.target.checked })} />
-            Arpeggiate (play notes one by one)
-          </label>
-        )}
-
-        {exercise.controls.reference && (
-          <label className="check">
-            <input type="checkbox" checked={settings.reference} onChange={(e) => update({ reference: e.target.checked })} />
-            Play the tonic first (reference)
-          </label>
-        )}
-      </div>
+            {exercise.controls.reference && (
+              <label className="check">
+                <input type="checkbox" checked={settings.reference} onChange={(e) => update({ reference: e.target.checked })} />
+                Play the tonic first (reference)
+              </label>
+            )}
+          </div>
+        </div>
+      </details>
 
       <EarQuiz
         key={`${exercise.id}:${settings.difficulty}:${settings.direction}:${settings.arpeggio}:${settings.reference}`}

@@ -101,10 +101,7 @@ function UnverifiedBadge() {
 function GenreList({ onSelect }: { onSelect: (id: string) => void }) {
   return (
     <div className="stack">
-      <p className="muted">
-        Genre learning paths. Each path bundles relevant tunings, scales, voicings, progressions and
-        bite-sized lessons.
-      </p>
+      <p className="muted">Pick a genre to open its lessons, tunings, and progressions.</p>
       <div className="card-grid">
         {GENRES.map((g) => (
           <button key={g.id} type="button" onClick={() => onSelect(g.id)} className="genre-card">

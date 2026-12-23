@@ -62,52 +62,55 @@ export function Dictionary({
 
   return (
     <div className="stack">
-      <div className="panel toolbar">
-        <label className="check">
-          <input type="checkbox" checked={filterByKey} onChange={(e) => setFilterByKey(e.target.checked)} />
-          Filter by key
-        </label>
-        {filterByKey && (
-          <div className="toolbar">
-            <select
-              value={keyTonic}
-              onChange={(e) => onKeyChange({ keyTonic: e.target.value })}
-              className="control"
-              aria-label="Key tonic"
-            >
-              {ROOTS.map((r) => (
-                <option key={r} value={r}>
-                  {rootOptionLabel(r)}
-                </option>
-              ))}
-            </select>
-            <select
-              value={keyMode}
-              onChange={(e) => onKeyChange({ keyMode: e.target.value as KeyMode })}
-              className="control"
-              aria-label="Key mode"
-            >
-              <option value="major">major</option>
-              <option value="minor">minor</option>
-            </select>
-          </div>
-        )}
-        {!filterByKey && (
+      <details className="panel options-panel">
+        <summary className="options-summary">Options</summary>
+        <div className="toolbar options-body">
           <label className="check">
-            <input type="checkbox" checked={showAdvanced} onChange={(e) => setShowAdvanced(e.target.checked)} />
-            Show advanced qualities
+            <input type="checkbox" checked={filterByKey} onChange={(e) => setFilterByKey(e.target.checked)} />
+            Filter by key
           </label>
-        )}
-        <label className="check" title="When on, each chord stops the previous one. Turn off to layer chords and hear them together.">
-          <input type="checkbox" checked={oneAtATime} onChange={(e) => setOneAtATime(e.target.checked)} />
-          One chord at a time
-        </label>
-        {showDictionaryStop(oneAtATime) && (
-          <button type="button" className="btn btn-danger" onClick={() => stopAll()}>
-            ■ Stop
-          </button>
-        )}
-      </div>
+          {filterByKey && (
+            <div className="toolbar">
+              <select
+                value={keyTonic}
+                onChange={(e) => onKeyChange({ keyTonic: e.target.value })}
+                className="control"
+                aria-label="Key tonic"
+              >
+                {ROOTS.map((r) => (
+                  <option key={r} value={r}>
+                    {rootOptionLabel(r)}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={keyMode}
+                onChange={(e) => onKeyChange({ keyMode: e.target.value as KeyMode })}
+                className="control"
+                aria-label="Key mode"
+              >
+                <option value="major">major</option>
+                <option value="minor">minor</option>
+              </select>
+            </div>
+          )}
+          {!filterByKey && (
+            <label className="check">
+              <input type="checkbox" checked={showAdvanced} onChange={(e) => setShowAdvanced(e.target.checked)} />
+              Show advanced qualities
+            </label>
+          )}
+          <label className="check" title="When on, each chord stops the previous one. Turn off to layer chords and hear them together.">
+            <input type="checkbox" checked={oneAtATime} onChange={(e) => setOneAtATime(e.target.checked)} />
+            One chord at a time
+          </label>
+          {showDictionaryStop(oneAtATime) && (
+            <button type="button" className="btn btn-danger" onClick={() => stopAll()}>
+              ■ Stop
+            </button>
+          )}
+        </div>
+      </details>
 
       {filterByKey ? (
         <div className="panel">

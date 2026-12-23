@@ -211,90 +211,97 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
             {status === 'starting' ? 'Starting…' : '▶ Start session'}
           </button>
         )}
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={naturalsOnly}
-            disabled={sessionOn}
-            onChange={(e) => setNaturalsOnly(e.target.checked)}
-          />
-          Naturals only (no sharps/flats)
-        </label>
-        <label className="check" title="Find the note by clicking the fretboard instead of playing it.">
-          <input
-            type="checkbox"
-            checked={tapMode}
-            disabled={sessionOn}
-            onChange={(e) => setTapMode(e.target.checked)}
-          />
-          Tap the fretboard
-        </label>
-        <label className="check" title="New to guitar? Show where the target note is on the fretboard.">
-          <input type="checkbox" checked={showHint} onChange={(e) => setShowHint(e.target.checked)} />
-          Show fretboard hint
-        </label>
       </div>
 
-      <div className="control-row">
-        <label className="field">
-          Low string
-          <select
-            value={Math.min(stringFrom, tuning.length)}
-            disabled={sessionOn}
-            onChange={(e) => setStringFrom(Number(e.target.value))}
-            className="control"
-            aria-label={`Low string in the drill. ${tuning.length} is the thickest string.`}
-          >
-            {tuning.map((open, i) => (
-              <option key={open + i} value={i + 1}>
-                {trainerStringLabel(i, open, tuning.length)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          High string
-          <select
-            value={Math.min(stringTo, tuning.length)}
-            disabled={sessionOn}
-            onChange={(e) => setStringTo(Number(e.target.value))}
-            className="control"
-            aria-label="High string in the drill. 1 is the thinnest string."
-          >
-            {tuning.map((open, i) => (
-              <option key={`hi-${open}${i}`} value={i + 1}>
-                {trainerStringLabel(i, open, tuning.length)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Fret from
-          <input
-            type="number"
-            min={0}
-            max={numFrets}
-            value={Math.min(fretFrom, numFrets)}
-            disabled={sessionOn}
-            onChange={(e) => setFretFrom(Math.max(0, Math.min(numFrets, Number(e.target.value))))}
-            className="control"
-            aria-label="Lowest fret in the drill"
-          />
-        </label>
-        <label className="field">
-          Fret to
-          <input
-            type="number"
-            min={0}
-            max={numFrets}
-            value={Math.min(fretTo, numFrets)}
-            disabled={sessionOn}
-            onChange={(e) => setFretTo(Math.max(0, Math.min(numFrets, Number(e.target.value))))}
-            className="control"
-            aria-label="Highest fret in the drill"
-          />
-        </label>
-      </div>
+      <details className="panel options-panel">
+        <summary className="options-summary">Options</summary>
+        <div className="stack-sm options-body">
+          <div className="toolbar">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={naturalsOnly}
+                disabled={sessionOn}
+                onChange={(e) => setNaturalsOnly(e.target.checked)}
+              />
+              Naturals only (no sharps/flats)
+            </label>
+            <label className="check" title="Find the note by clicking the fretboard instead of playing it.">
+              <input
+                type="checkbox"
+                checked={tapMode}
+                disabled={sessionOn}
+                onChange={(e) => setTapMode(e.target.checked)}
+              />
+              Tap the fretboard
+            </label>
+            <label className="check" title="New to guitar? Show where the target note is on the fretboard.">
+              <input type="checkbox" checked={showHint} onChange={(e) => setShowHint(e.target.checked)} />
+              Show fretboard hint
+            </label>
+          </div>
+          <div className="control-row">
+            <label className="field">
+              Low string
+              <select
+                value={Math.min(stringFrom, tuning.length)}
+                disabled={sessionOn}
+                onChange={(e) => setStringFrom(Number(e.target.value))}
+                className="control"
+                aria-label={`Low string in the drill. ${tuning.length} is the thickest string.`}
+              >
+                {tuning.map((open, i) => (
+                  <option key={open + i} value={i + 1}>
+                    {trainerStringLabel(i, open, tuning.length)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              High string
+              <select
+                value={Math.min(stringTo, tuning.length)}
+                disabled={sessionOn}
+                onChange={(e) => setStringTo(Number(e.target.value))}
+                className="control"
+                aria-label="High string in the drill. 1 is the thinnest string."
+              >
+                {tuning.map((open, i) => (
+                  <option key={`hi-${open}${i}`} value={i + 1}>
+                    {trainerStringLabel(i, open, tuning.length)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Fret from
+              <input
+                type="number"
+                min={0}
+                max={numFrets}
+                value={Math.min(fretFrom, numFrets)}
+                disabled={sessionOn}
+                onChange={(e) => setFretFrom(Math.max(0, Math.min(numFrets, Number(e.target.value))))}
+                className="control"
+                aria-label="Lowest fret in the drill"
+              />
+            </label>
+            <label className="field">
+              Fret to
+              <input
+                type="number"
+                min={0}
+                max={numFrets}
+                value={Math.min(fretTo, numFrets)}
+                disabled={sessionOn}
+                onChange={(e) => setFretTo(Math.max(0, Math.min(numFrets, Number(e.target.value))))}
+                className="control"
+                aria-label="Highest fret in the drill"
+              />
+            </label>
+          </div>
+        </div>
+      </details>
 
       {pool.length === 0 && (
         <div role="alert" className="alert">
