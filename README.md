@@ -4,21 +4,21 @@
 
 Guitar Tool is a free guitar learning app that runs entirely in the browser. It draws chords, scales, and voicings on a fretboard for standard and alternate tunings, plays them with audio generated on your device, and includes a tuner, a note trainer, and ear-training quizzes. No account and no uploads.
 
-![Guitar Tool showing a C major chord on the fretboard in standard tuning](docs/screenshot.png)
+![Guitar Tool showing a C major chord on the fretboard, with Tuning & display collapsed in the top bar](docs/screenshot.png)
 
 ## Features
 
-- **Explore.** Pick a chord, a scale, or identify a grip by clicking frets. Chords are searched in zones from the open strings through the top of a 24-fret neck, and you can filter them to a triad, a 4-string grip, a shell voicing, or the low, middle, or high strings. Scales can be limited to a root-relative box or a three-notes-per-string position. Flat keys and flat tunings are spelled with flats.
-- **Dictionary.** Browse common chord qualities, with an optional set of advanced qualities, or switch to the seven diatonic chords of a major or minor key. Play chords one at a time, or layer them.
-- **Progressions.** Start from a preset (I–V–vi–IV, I–IV–V, ii–V–I, the 1950s progression, i–♭VII–♭VI–V, or a 12-bar blues) or edit Roman numerals yourself. Play the progression in an open, mid, or high neck zone, or with smooth voice leading, and show each chord on the fretboard.
+- **Explore.** Pick a chord, a scale, or identify a grip by clicking frets. Chords are searched in zones from the open strings through the top of a 24-fret neck, and you can filter them to a triad, a 4-string grip, a shell voicing, or the low, middle, or high strings. Scales can be limited to a root-relative box or a three-notes-per-string position. Those voicing filters and scale extras stay collapsed until you open them. Flat keys and flat tunings are spelled with flats.
+- **Dictionary.** Browse common chord qualities, or switch to the seven diatonic chords of a major or minor key. Play chords one at a time, or layer them. Filter by key, advanced qualities, and playback options stay collapsed under Options.
+- **Progressions.** The tab opens on a single chord field. Type a chord name such as `Dm`, `Em7`, `A7`, `Edim`, or `Am/F#`, or a Roman numeral such as `ii` or `V7`, and add it. The app infers the key, labels each chord with its Roman numeral and function, and ranks a **Suggested next** list. Each suggestion shows a plain-language role, a mini chord diagram, an in-context audio preview, and one-tap Add. Voicing steppers move any chord up or down the neck and play the new shape. Key lock, inferred-key switching, presets (I–V–vi–IV, I–IV–V, ii–V–I, the 1950s progression, i–♭VII–♭VI–V, or a 12-bar blues), neck zone, tempo, and loop sit in the collapsed Options panel.
 - **Genres.** Learning paths for the nine verified genres: blues, rock, folk, jazz, metal, funk, math rock, djent, and alternative metal. Each path collects tunings, scales, voicings, progressions, and short lessons.
-- **Practice.**
+- **Practice.** Tuner, note trainer, ear training, and metronome. Sensitivity, drill windows, and exercise settings stay collapsed under Options.
   - **Tuner.** Microphone pitch detection down to the low E of an 8-string, auto string matching or a locked string, a cents meter, and an input-gain control. Audio stays on the device.
   - **Note trainer.** Play the pitch class shown (natural notes, or the full chromatic set), or tap it on the fretboard. Limit the drill to a string and fret window. Optional fretboard hint, plus score and best streak.
   - **Ear training.** Higher or lower, interval recognition, chord quality, and scale degree. Each exercise has easy, medium, and hard questions, and the relevant controls (direction, arpeggio, or a reference tonic). Best streaks are saved in the browser.
   - **Metronome.** A click from 40 to 240 BPM, tap tempo, and 4/4, 3/4, 6/8, 5/4, or 7/8, with the current beat lit.
 - **Tunings.** 6-string presets (standard E, drop D, drop D♭, drop C, DADGAD, FACGCE, open G, open D, open E, half-step down, and D standard), 7-string presets (standard B, Drop A, and high A), and 8-string presets (standard F♯ and Drop E), or a custom string set. Tunings can be copied and pasted back in.
-- **Around the app.** Left-handed fretboard, light and dark theme, and a URL hash that restores the current view so a link can be shared.
+- **Around the app.** Tuning, fret count, and handedness stay in the collapsed **Tuning & display** panel in the top bar. Light and dark theme, a copy-link button, and a URL hash that restores the current view so a link can be shared.
 - **Installable.** A progressive web app with an offline cache of the built site. A GitHub Actions workflow publishes the build to GitHub Pages.
 
 ## Tech stack
