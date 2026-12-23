@@ -30,7 +30,7 @@ export interface AppState {
   scaleType: string;
   keyTonic: string;
   keyMode: KeyMode;
-  /** Roman numerals, e.g. ["I","V","vi","IV"]. */
+  /** Progression tokens (chord names and/or Roman numerals). Empty until the user starts typing. */
   progression: string[];
   /** Frets drawn on the neck. One of 15, 19, 22, 24. */
   numFrets: number;
@@ -53,7 +53,7 @@ export const DEFAULT_STATE: AppState = {
   scaleType: 'major',
   keyTonic: 'C',
   keyMode: 'major',
-  progression: ['I', 'V', 'vi', 'IV'],
+  progression: [],
   numFrets: 15,
   practiceTool: 'tuner',
   genreId: null,
@@ -72,7 +72,8 @@ export function encodeState(s: AppState): string {
   p.set('sc', s.scaleType);
   p.set('kt', s.keyTonic);
   p.set('km', s.keyMode);
-  p.set('p', s.progression.join('-'));
+  // Omit an empty progression so a fresh Progressions link stays empty.
+  if (s.progression.length) p.set('p', s.progression.join('-'));
   if (s.numFrets !== 15) p.set('nf', String(s.numFrets));
   // `pt`, `g`, and `l` are optional. They appear only for the sub-view they describe,
   // so an Explore link keeps the tabkit keys and canonical sharp `r` / `kt`.
@@ -196,6 +197,7 @@ export function mergeHashState(current: AppState, hash: string): AppState {
     if (decoded.practiceTool === undefined) next.practiceTool = DEFAULT_STATE.practiceTool;
     if (decoded.genreId === undefined) next.genreId = DEFAULT_STATE.genreId;
     if (decoded.lessonId === undefined) next.lessonId = DEFAULT_STATE.lessonId;
+    if (!params.has('p')) next.progression = DEFAULT_STATE.progression;
   }
   return statesEqual(current, next) ? current : next;
 }

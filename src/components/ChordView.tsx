@@ -262,53 +262,6 @@ export function ChordView({
 
       <div className="panel stack-sm">
         <div className="panel-title">Playable voicings</div>
-        <div className="chip-row" role="group" aria-label="Neck position">
-          <button type="button" className="chip" aria-pressed={zoneId === 'all'} onClick={() => setZoneId('all')}>
-            All zones
-          </button>
-          {buckets.map((bucket) => (
-            <button
-              key={bucket.zone.id}
-              type="button"
-              className="chip"
-              aria-pressed={zoneId === bucket.zone.id}
-              onClick={() => setZoneId(bucket.zone.id)}
-            >
-              <span>{ZONE_CHIP[bucket.zone.id] ?? bucket.zone.label}</span>
-              <span className="faint small">{bucket.count}</span>
-            </button>
-          ))}
-        </div>
-        <div className="control-row">
-          <label className="field">
-            Voicing
-            <select
-              value={voicingStyle}
-              onChange={(e) => setVoicingStyle(e.target.value as VoicingStyle)}
-              className="control"
-            >
-              {STYLES.map((style) => (
-                <option key={style.id} value={style.id}>
-                  {style.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            Strings
-            <select
-              value={stringGroup}
-              onChange={(e) => setStringGroup(e.target.value as StringGroup)}
-              className="control"
-            >
-              {GROUPS.map((group) => (
-                <option key={group.id} value={group.id}>
-                  {group.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
         {shapes.length > 0 ? (
           <div className="voicing-list">
             {shapes.map((s, i) => (
@@ -340,7 +293,58 @@ export function ChordView({
         ) : (
           <p className="hint hint-flush">No playable voicings in this zone with these filters.</p>
         )}
-        <p className="hint">Strings low → high; x = muted. Click a voicing to show it, or click it again for every chord tone.</p>
+        <details className="options-panel" style={{ padding: 0, border: 'none', background: 'transparent' }}>
+          <summary className="options-summary">Voicing filters</summary>
+          <div className="stack-sm options-body">
+            <div className="chip-row" role="group" aria-label="Neck position">
+              <button type="button" className="chip" aria-pressed={zoneId === 'all'} onClick={() => setZoneId('all')}>
+                All zones
+              </button>
+              {buckets.map((bucket) => (
+                <button
+                  key={bucket.zone.id}
+                  type="button"
+                  className="chip"
+                  aria-pressed={zoneId === bucket.zone.id}
+                  onClick={() => setZoneId(bucket.zone.id)}
+                >
+                  <span>{ZONE_CHIP[bucket.zone.id] ?? bucket.zone.label}</span>
+                  <span className="faint small">{bucket.count}</span>
+                </button>
+              ))}
+            </div>
+            <div className="control-row">
+              <label className="field">
+                Voicing
+                <select
+                  value={voicingStyle}
+                  onChange={(e) => setVoicingStyle(e.target.value as VoicingStyle)}
+                  className="control"
+                >
+                  {STYLES.map((style) => (
+                    <option key={style.id} value={style.id}>
+                      {style.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                Strings
+                <select
+                  value={stringGroup}
+                  onChange={(e) => setStringGroup(e.target.value as StringGroup)}
+                  className="control"
+                >
+                  {GROUPS.map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
   );

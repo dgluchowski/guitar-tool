@@ -180,6 +180,13 @@ describe('mergeHashState', () => {
     expect(partial.root).toBe('G');
   });
 
+  it('clears a progression when a full link omits p', () => {
+    const current = { ...DEFAULT_STATE, progression: ['Em7', 'A7'] };
+    const next = mergeHashState(current, '#v=progressions');
+    expect(next.progression).toEqual([]);
+    expect(next.view).toBe('progressions');
+  });
+
   it('treats omitted practice, genre, and lesson keys on a full link as defaults', () => {
     const current = {
       ...DEFAULT_STATE,

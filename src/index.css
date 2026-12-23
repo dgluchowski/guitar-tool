@@ -1236,6 +1236,176 @@ input[type="range"] {
   min-width: 4.5rem;
 }
 
+.progression-start .chord-name-entry-flush {
+  margin-top: 0;
+}
+
+.progression-chips .numeral {
+  min-width: 6.4rem;
+}
+
+.voicing-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.suggestion-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.suggestion-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.suggestion-copy {
+  min-width: 0;
+}
+
+.suggestion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.suggestion-symbol {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.suggestion-role {
+  color: var(--ink-secondary);
+  font-size: 0.92rem;
+}
+
+.suggestion-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: flex-end;
+}
+
+.options-panel {
+  padding-block: var(--space-3);
+}
+
+.options-summary {
+  cursor: pointer;
+  font-weight: 650;
+  list-style: none;
+}
+
+.options-summary::-webkit-details-marker {
+  display: none;
+}
+
+.options-summary::before {
+  content: '▸ ';
+  color: var(--ink-tertiary);
+}
+
+.options-panel[open] > .options-summary::before {
+  content: '▾ ';
+}
+
+.options-body {
+  margin-top: var(--space-3);
+}
+
+.mini-chord {
+  display: block;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.mini-chord-board {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 1.25;
+}
+
+.mini-chord.is-empty {
+  width: 80px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-secondary);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.mini-chord-empty {
+  font-size: 0.95rem;
+}
+
+.mini-chord-nut {
+  stroke: var(--ink);
+  stroke-width: 4.6;
+}
+
+.mini-chord-fret {
+  stroke: var(--ink-secondary);
+  stroke-width: 1.35;
+}
+
+.mini-chord-string {
+  stroke: var(--ink);
+  stroke-width: 1.45;
+}
+
+.mini-chord-dot {
+  fill: var(--accent-button);
+}
+
+.mini-chord-open {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-sans);
+}
+
+.mini-chord-mute {
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mini-chord-base {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+
+@media (max-width: 720px) {
+  .suggestion-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .suggestion-row .voicing-stepper,
+  .suggestion-row .suggestion-actions {
+    grid-column: 1 / -1;
+  }
+
+  .suggestion-actions {
+    justify-content: flex-start;
+  }
+}
+
 .string-pills {
   display: flex;
   flex-wrap: wrap;

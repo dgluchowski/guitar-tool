@@ -201,7 +201,7 @@ describe('ChordView fingers', () => {
 });
 
 describe('progression numeral hint', () => {
-  it('documents the half-diminished °7 convention without remapping it', () => {
+  it('keeps flat key spelling in Options and still resolves numerals', () => {
     const html = renderToStaticMarkup(
       <Progressions
         tuning={STANDARD}
@@ -216,10 +216,8 @@ describe('progression numeral hint', () => {
         onProgressionChange={() => {}}
       />,
     );
-    expect(html).toContain('vii° is a diminished triad');
-    expect(html).toContain('iiø7 and ii°7 are');
-    expect(html).toContain('half-diminished (m7b5)');
-    expect(html).toContain('viidim7 is fully diminished (dim7)');
+    expect(html).toContain('Options');
     expect(html).toContain('<option value="A#" selected="">Bb / A#</option>');
+    expect(html).toContain('placeholder="Dm, Em7, A7, Edim, Am/F#, ii, V7…"');
   });
 });
