@@ -80,6 +80,10 @@ describe('decodeState', () => {
     expect(again.keyTonic).toBe('A#');
   });
 
+  it('restores an en-dash Roman progression from a shared hash', () => {
+    expect(decodeState('#v=progressions&p=I–V–vi–IV').progression).toEqual(['I', 'V', 'vi', 'IV']);
+  });
+
   it('reads lh=0 as right-handed and ignores other lh values', () => {
     expect(decodeState('#lh=0').leftHanded).toBe(false);
     expect(decodeState('#lh=1').leftHanded).toBe(true);

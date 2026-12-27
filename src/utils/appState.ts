@@ -92,6 +92,7 @@ function practiceToolFromHash(value: string | null): PracticeTool | undefined {
 function progressionFromHash(value: string | null): string[] | undefined {
   if (!value) return undefined;
   const tokens = value
+    .replace(/[–—−]/g, '-')
     .split('-')
     .map((token) => token.trim())
     .filter(Boolean)

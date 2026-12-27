@@ -76,7 +76,9 @@ export function parseRomanNumeral(token: string): ParsedNumeral | null {
   if (!degree) return null;
   const rest = s.slice(roman.length);
   const isUpper = roman[0] === roman[0].toUpperCase();
-  return { degree, accidental, suffix: qualitySuffix(rest, isUpper) };
+  const suffix = qualitySuffix(rest, isUpper);
+  if (suffix == null) return null;
+  return { degree, accidental, suffix };
 }
 
 /**
@@ -112,7 +114,7 @@ const NUMERAL_SUFFIXES: { pattern: string; suffix: string }[] = [
   { pattern: '5', suffix: '5' },
 ];
 
-function qualitySuffix(rest: string, isUpper: boolean): string {
+function qualitySuffix(rest: string, isUpper: boolean): string | null {
   if (rest === 'M9') return 'maj9';
   if (rest === 'M7') return 'maj7';
   if (!rest) return isUpper ? '' : 'm';
@@ -132,7 +134,7 @@ function qualitySuffix(rest: string, isUpper: boolean): string {
   }
   if (rl === '7') return isUpper ? '7' : 'm7';
   if (rl === 'm') return 'm';
-  return isUpper ? '' : 'm';
+  return null;
 }
 
 /** Resolve a single Roman numeral to a chord symbol within a key. */

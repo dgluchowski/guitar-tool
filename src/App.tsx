@@ -5,6 +5,7 @@ import { ViewErrorBoundary } from './components/ViewErrorBoundary';
 import { canonicalRoot, splitChordSymbol } from './utils/catalog';
 import { stopAll } from './utils/audio';
 import { readStorage, writeStorage } from './utils/storage';
+import { THEME_STORAGE_KEY, isDarkPreference, themeAfterToggle } from './utils/theme';
 
 // Lazy-load tab views so each is a separate chunk and the initial load stays small.
 const Explore = lazy(() => import('./components/Explore'));
@@ -25,31 +26,15 @@ const TABS: { id: View; label: string }[] = [
 
 const THEME_COLOR = { dark: '#121110', light: '#f4f1eb' };
 
-type ThemeChoice = 'light' | 'dark' | null;
-
-function readStoredTheme(): ThemeChoice {
-  const saved = readStorage('gt-dark');
-  if (saved === '1') return 'dark';
-  if (saved === '0') return 'light';
-  return null;
-}
-
-function systemPrefersDark(): boolean {
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-}
-
 export default function App() {
   const [state, setState] = useState<AppState>(() => ({ ...DEFAULT_STATE, ...decodeState(window.location.hash) }));
-  // null means "no explicit choice yet" — follow the system, and only persist after a toggle.
-  const [themeChoice, setThemeChoice] = useState<ThemeChoice>(readStoredTheme);
-  const [systemDark, setSystemDark] = useState(systemPrefersDark);
+  const [dark, setDark] = useState(() => isDarkPreference(readStorage(THEME_STORAGE_KEY)));
   const [linkCopied, setLinkCopied] = useState(false);
   const [copying, setCopying] = useState(false);
   const [manualLink, dispatchManualLink] = useReducer(reduceManualLink, null);
   const [updateReady, setUpdateReady] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualLinkRef = useRef<HTMLInputElement | null>(null);
-  const dark = themeChoice === null ? systemDark : themeChoice === 'dark';
 
   const update = (patch: Partial<AppState>) => setState((s) => ({ ...s, ...patch }));
 
@@ -89,13 +74,6 @@ export default function App() {
   );
 
   useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => setSystemDark(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? THEME_COLOR.dark : THEME_COLOR.light);
@@ -126,9 +104,9 @@ export default function App() {
   }, [manualLink]);
 
   const toggleTheme = () => {
-    const next = dark ? 'light' : 'dark';
-    setThemeChoice(next);
-    writeStorage('gt-dark', next === 'dark' ? '1' : '0');
+    const next = themeAfterToggle(dark);
+    setDark(next.dark);
+    writeStorage(THEME_STORAGE_KEY, next.stored);
   };
 
   const selectChord = (symbol: string) => {
