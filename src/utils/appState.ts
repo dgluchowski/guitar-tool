@@ -2,6 +2,7 @@ import { getGenre } from '../data/genres';
 import { CHORD_QUALITIES, SCALE_TYPES, canonicalRoot } from './catalog';
 import { DEFAULT_TUNING, midiOf } from './notes';
 import type { KeyMode } from './keys';
+import { progressionTokensFromText } from './progressionUi';
 
 const CHORD_SUFFIXES = new Set(CHORD_QUALITIES.map((quality) => quality.suffix));
 const SCALE_NAMES = new Set<string>(SCALE_TYPES);
@@ -201,4 +202,47 @@ export function mergeHashState(current: AppState, hash: string): AppState {
     if (!params.has('p')) next.progression = DEFAULT_STATE.progression;
   }
   return statesEqual(current, next) ? current : next;
+}
+
+function progressionValueFromParams(params: URLSearchParams): string | null {
+  if (!params.has('progression')) return null;
+  const value = params.get('progression')?.trim() ?? '';
+  return value ? value : null;
+}
+
+/**
+ * Read a `progression` query from the page search string or hash.
+ * Accepts `?progression=Em7,A7`, encoded commas, and `#progressions?progression=…`.
+ */
+export function readProgressionQuery(search: string, hash: string): string | null {
+  const searchParams = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const fromSearch = progressionValueFromParams(searchParams);
+  if (fromSearch) return fromSearch;
+
+  const rawHash = hash.startsWith('#') ? hash.slice(1) : hash;
+  if (!rawHash) return null;
+
+  const queryIndex = rawHash.indexOf('?');
+  if (queryIndex >= 0) {
+    const fromHashQuery = progressionValueFromParams(new URLSearchParams(rawHash.slice(queryIndex + 1)));
+    if (fromHashQuery) return fromHashQuery;
+  }
+
+  return progressionValueFromParams(new URLSearchParams(rawHash));
+}
+
+/** Open Progressions and fill it when a `progression` query is present. */
+export function applyProgressionQuery(state: AppState, search: string, hash: string): AppState {
+  const raw = readProgressionQuery(search, hash);
+  if (raw == null) return state;
+  const progression = progressionTokensFromText(raw, state.keyTonic, state.keyMode).slice(
+    0,
+    MAX_PROGRESSION_CHORDS,
+  );
+  return { ...state, view: 'progressions', progression };
+}
+
+/** Initial app state from the current location, including `?progression=` boot. */
+export function bootAppState(search: string, hash: string): AppState {
+  return applyProgressionQuery({ ...DEFAULT_STATE, ...decodeState(hash) }, search, hash);
 }

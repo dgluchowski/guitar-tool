@@ -13,7 +13,7 @@ const Dictionary = lazy(() => import('./components/Dictionary'));
 const Progressions = lazy(() => import('./components/Progressions'));
 const Genres = lazy(() => import('./components/Genres'));
 const Practice = lazy(() => import('./components/Practice'));
-import { DEFAULT_STATE, FRET_COUNTS, decodeState, encodeState, mergeHashState } from './utils/appState';
+import { FRET_COUNTS, applyProgressionQuery, bootAppState, encodeState, mergeHashState } from './utils/appState';
 import type { AppState, View } from './utils/appState';
 import { reduceManualLink } from './utils/shell';
 const TABS: { id: View; label: string }[] = [
@@ -27,7 +27,7 @@ const TABS: { id: View; label: string }[] = [
 const THEME_COLOR = { dark: '#121110', light: '#f4f1eb' };
 
 export default function App() {
-  const [state, setState] = useState<AppState>(() => ({ ...DEFAULT_STATE, ...decodeState(window.location.hash) }));
+  const [state, setState] = useState<AppState>(() => bootAppState(window.location.search, window.location.hash));
   const [dark, setDark] = useState(() => isDarkPreference(readStorage(THEME_STORAGE_KEY)));
   const [linkCopied, setLinkCopied] = useState(false);
   const [copying, setCopying] = useState(false);
@@ -50,7 +50,9 @@ export default function App() {
   // A fragment such as `#r=G` still patches only the keys it carries.
   useEffect(() => {
     const onHashChange = () => {
-      setState((current) => mergeHashState(current, window.location.hash));
+      setState((current) =>
+        applyProgressionQuery(mergeHashState(current, window.location.hash), '', window.location.hash),
+      );
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
