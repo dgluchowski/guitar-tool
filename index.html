@@ -5,14 +5,12 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="apple-touch-icon" href="apple-touch-icon-180.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f4f1eb" />
+    <meta name="theme-color" content="#121110" />
     <script>
       (function () {
         try {
           var saved = localStorage.getItem('gt-dark');
-          var dark =
-            saved === '1' ||
-            (saved !== '0' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var dark = saved !== '0';
           var root = document.documentElement;
           root.classList.toggle('dark', dark);
           root.style.colorScheme = dark ? 'dark' : 'light';
@@ -31,6 +29,27 @@
       content="A free, open-source guitar learning tool: chords, scales, voicings, progressions, a tuner and a note-trainer for any tuning — 100% in your browser, no signup."
     />
     <title>Guitar Tool — chords, scales & practice for any tuning</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://dgluchowski.github.io/guitar-tool/" />
+    <meta property="og:title" content="Guitar Tool — chords, scales & practice for any tuning" />
+    <meta
+      property="og:description"
+      content="A free, open-source guitar learning tool: chords, scales, voicings, progressions, a tuner and a note-trainer for any tuning — 100% in your browser, no signup."
+    />
+    <meta property="og:image" content="https://dgluchowski.github.io/guitar-tool/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Guitar Tool Progressions tab showing a sample chord progression and suggested next chords"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Guitar Tool — chords, scales & practice for any tuning" />
+    <meta
+      name="twitter:description"
+      content="A free, open-source guitar learning tool: chords, scales, voicings, progressions, a tuner and a note-trainer for any tuning — 100% in your browser, no signup."
+    />
+    <meta name="twitter:image" content="https://dgluchowski.github.io/guitar-tool/og-image.png" />
   </head>
   <body>
     <div id="root"></div>

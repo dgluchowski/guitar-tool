@@ -20,7 +20,7 @@ import {
   clampVoicingIndex,
   frettedNotesForShape,
   listNeckVoicings,
-  parseProgressionEntry,
+  parseProgressionEntries,
   plainLanguageRole,
   rankedSuggestionList,
   resolveProgressionShapes,
@@ -96,13 +96,15 @@ export function Progressions({
   const inferredKeys = useMemo(() => inferKeys(chords.filter(Boolean)), [chords]);
 
   // Follow the best inferred key until the user locks a key for suggestions.
+  // Roman numerals are key-relative, so auto-switching would rewrite I into another tonic.
   const inferredSignature = inferredKeys.map((k) => `${k.tonic}:${k.mode}`).join('|');
+  const hasNumerals = progression.some((token) => token && !isChordSymbolToken(token));
   useEffect(() => {
-    if (keyLocked || !inferredKeys[0]) return;
+    if (keyLocked || hasNumerals || !inferredKeys[0]) return;
     const best = inferredKeys[0];
     if (best.tonic === keyTonic && best.mode === keyMode) return;
     onKeyChange({ keyTonic: best.tonic, keyMode: best.mode });
-  }, [inferredSignature, keyLocked]); // eslint-disable-line react-hooks/exhaustive-deps -- follow inference, not every parent callback
+  }, [inferredSignature, keyLocked, hasNumerals]); // eslint-disable-line react-hooks/exhaustive-deps -- follow inference, not every parent callback
 
   const filledChords = useMemo(() => chords.filter(Boolean), [chords]);
   const suggestions = useMemo(
@@ -222,7 +224,7 @@ export function Progressions({
   };
 
   const addEntry = (raw: string) => {
-    const parsed = parseProgressionEntry(raw, keyTonic, keyMode);
+    const parsed = parseProgressionEntries(raw, keyTonic, keyMode);
     if (!parsed.ok) {
       setChordError(parsed.error);
       return;
@@ -231,10 +233,11 @@ export function Progressions({
     setChordInput('');
     setShowCompletions(false);
     setShowMoreSuggestions(false);
-    onProgressionChange([...progression, parsed.token]);
-    onSelectChord(parsed.symbol);
-    setPinnedIndex(progression.length);
-    setVoicingIndexes((prev) => [...prev.slice(0, progression.length), null]);
+    const tokens = parsed.entries.map((entry) => entry.token);
+    onProgressionChange([...progression, ...tokens]);
+    onSelectChord(parsed.entries[parsed.entries.length - 1]!.symbol);
+    setPinnedIndex(progression.length + tokens.length - 1);
+    setVoicingIndexes((prev) => [...prev.slice(0, progression.length), ...tokens.map(() => null)]);
   };
 
   const appendSuggestion = (symbol: string, voicingIndex?: number) => {

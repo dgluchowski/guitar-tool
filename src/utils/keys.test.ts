@@ -179,6 +179,11 @@ describe('resolveProgression', () => {
     expect(resolveProgression(['I', 'V', 'vi', 'IV'], 'C', 'major')).toEqual(['C', 'G', 'Am', 'F']);
   });
 
+  it('rejects a dashed progression string as a single numeral', () => {
+    expect(resolveNumeral('I–V–vi–IV', 'C', 'major')).toBe('');
+    expect(resolveNumeral('I-V-vi-IV', 'C', 'major')).toBe('');
+  });
+
   it('i-iv-v in A minor = Am Dm Em', () => {
     expect(resolveProgression(['i', 'iv', 'v'], 'A', 'minor')).toEqual(['Am', 'Dm', 'Em']);
   });

@@ -4,7 +4,7 @@
 
 Guitar Tool is a free guitar learning app that runs entirely in the browser. It draws chords, scales, and voicings on a fretboard for standard and alternate tunings, plays them with audio generated on your device, and includes a tuner, a note trainer, and ear-training quizzes. No account and no uploads.
 
-![Guitar Tool showing a C major chord on the fretboard, with Tuning & display collapsed in the top bar](docs/screenshot.png)
+![Guitar Tool in dark mode showing a C major chord on the fretboard, with Tuning & display collapsed in the top bar](docs/screenshot.png)
 
 ## Features
 
@@ -18,7 +18,7 @@ Guitar Tool is a free guitar learning app that runs entirely in the browser. It 
   - **Ear training.** Higher or lower, interval recognition, chord quality, and scale degree. Each exercise has easy, medium, and hard questions, and the relevant controls (direction, arpeggio, or a reference tonic). Best streaks are saved in the browser.
   - **Metronome.** A click from 40 to 240 BPM, tap tempo, and 4/4, 3/4, 6/8, 5/4, or 7/8, with the current beat lit.
 - **Tunings.** 6-string presets (standard E, drop D, drop D♭, drop C, DADGAD, FACGCE, open G, open D, open E, half-step down, and D standard), 7-string presets (standard B, Drop A, and high A), and 8-string presets (standard F♯ and Drop E), or a custom string set. Tunings can be copied and pasted back in.
-- **Around the app.** Tuning, fret count, and handedness stay in the collapsed **Tuning & display** panel in the top bar. Light and dark theme, a copy-link button, and a URL hash that restores the current view so a link can be shared.
+- **Around the app.** Tuning, fret count, and handedness stay in the collapsed **Tuning & display** panel in the top bar. Dark theme by default, with a Light/Dark toggle, a copy-link button, and a URL hash that restores the current view so a link can be shared.
 - **Installable.** A progressive web app with an offline cache of the built site. A GitHub Actions workflow publishes the build to GitHub Pages.
 
 ## Tech stack

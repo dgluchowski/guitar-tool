@@ -6,6 +6,7 @@ import {
   clampVoicingIndex,
   frettedNotesForShape,
   listNeckVoicings,
+  parseProgressionEntries,
   parseProgressionEntry,
   plainLanguageRole,
   rankedSuggestionList,
@@ -48,6 +49,36 @@ describe('parseProgressionEntry', () => {
   it('rejects empty and unknown tokens', () => {
     expect(parseProgressionEntry('  ', 'C', 'major').ok).toBe(false);
     expect(parseProgressionEntry('notachord', 'C', 'major').ok).toBe(false);
+    expect(parseProgressionEntry('I–V–vi–IV', 'C', 'major').ok).toBe(false);
+  });
+
+  it('accepts a dashed Roman-numeral progression in the current key', () => {
+    expect(parseProgressionEntries('I–V–vi–IV', 'C', 'major')).toEqual({
+      ok: true,
+      entries: [
+        { token: 'I', symbol: 'C' },
+        { token: 'V', symbol: 'G' },
+        { token: 'vi', symbol: 'Am' },
+        { token: 'IV', symbol: 'F' },
+      ],
+    });
+    expect(parseProgressionEntries('ii-V-I', 'C', 'major')).toEqual({
+      ok: true,
+      entries: [
+        { token: 'ii', symbol: 'Dm' },
+        { token: 'V', symbol: 'G' },
+        { token: 'I', symbol: 'C' },
+      ],
+    });
+    expect(parseProgressionEntries('Em7, A7, D, Bm7', 'C', 'major')).toMatchObject({
+      ok: true,
+      entries: [
+        { token: 'Em7', symbol: 'Em7' },
+        { token: 'A7', symbol: 'A7' },
+        { token: 'D', symbol: 'D' },
+        { token: 'Bm7', symbol: 'Bm7' },
+      ],
+    });
   });
 });
 

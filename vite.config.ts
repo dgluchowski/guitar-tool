@@ -11,7 +11,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'app-icon.svg', 'apple-touch-icon-180.png'],
+      includeAssets: ['favicon.svg', 'app-icon.svg', 'apple-touch-icon-180.png', 'og-image.png'],
       manifest: {
         name: 'Guitar Tool',
         short_name: 'GuitarTool',

@@ -13,6 +13,18 @@ export type ProgressionEntryResult =
   | { ok: true; token: string; symbol: string }
   | { ok: false; error: string };
 
+export type ProgressionEntriesResult =
+  | { ok: true; entries: { token: string; symbol: string }[] }
+  | { ok: false; error: string };
+
+/** Split a typed progression on commas or dashes, keeping slash chords intact. */
+export function splitProgressionEntry(raw: string): string[] {
+  return raw
+    .split(/\s*(?:,|;|\||–|—|−|-)\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
 /**
  * Accept a chord name (Dm, Em7, A7) or Roman numeral (I, ii, V7) with no prior setup.
  */
@@ -29,6 +41,22 @@ export function parseProgressionEntry(raw: string, tonic: string, mode: KeyMode)
   const parsed = parseChordSymbol(trimmed);
   if (parsed.ok) return { ok: true, token: parsed.chord.symbol, symbol: parsed.chord.symbol };
   return { ok: false, error: parsed.error };
+}
+
+/**
+ * Accept one chord or a dashed/comma-separated progression such as I–V–vi–IV.
+ * Numerals resolve in the current key so a typed I stays the tonic.
+ */
+export function parseProgressionEntries(raw: string, tonic: string, mode: KeyMode): ProgressionEntriesResult {
+  const parts = splitProgressionEntry(raw);
+  if (parts.length === 0) return { ok: false, error: 'Type a chord name or Roman numeral.' };
+  const entries: { token: string; symbol: string }[] = [];
+  for (const part of parts) {
+    const parsed = parseProgressionEntry(part, tonic, mode);
+    if (!parsed.ok) return parsed;
+    entries.push({ token: parsed.token, symbol: parsed.symbol });
+  }
+  return { ok: true, entries };
 }
 
 /** Plain-language role for autocomplete-style suggestion rows. */
