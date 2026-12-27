@@ -21,6 +21,8 @@ import {
   frettedNotesForShape,
   listNeckVoicings,
   parseProgressionEntries,
+  skippedChordNote,
+  splitProgressionEntry,
   plainLanguageRole,
   rankedSuggestionList,
   resolveProgressionShapes,
@@ -119,7 +121,10 @@ export function Progressions({
     ? suggestions
     : suggestions.slice(0, SUGGESTION_PREVIEW_COUNT);
 
-  const completions = useMemo(() => suggestChordCompletions(chordInput, 8), [chordInput]);
+  const completions = useMemo(() => {
+    if (splitProgressionEntry(chordInput).length !== 1) return [];
+    return suggestChordCompletions(chordInput, 8);
+  }, [chordInput]);
 
   const currentPreset = useMemo(
     () =>
@@ -229,7 +234,7 @@ export function Progressions({
       setChordError(parsed.error);
       return;
     }
-    setChordError('');
+    setChordError(parsed.skipped.length ? skippedChordNote(parsed.skipped) : '');
     setChordInput('');
     setShowCompletions(false);
     setShowMoreSuggestions(false);
@@ -443,6 +448,12 @@ export function Progressions({
                 onFocus={() => setShowCompletions(true)}
                 onBlur={() => {
                   window.setTimeout(() => setShowCompletions(false), 120);
+                }}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData.getData('text');
+                  if (splitProgressionEntry(pasted).length < 2) return;
+                  e.preventDefault();
+                  addEntry(pasted);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {

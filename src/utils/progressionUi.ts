@@ -14,13 +14,14 @@ export type ProgressionEntryResult =
   | { ok: false; error: string };
 
 export type ProgressionEntriesResult =
-  | { ok: true; entries: { token: string; symbol: string }[] }
-  | { ok: false; error: string };
+  | { ok: true; entries: { token: string; symbol: string }[]; skipped: string[] }
+  | { ok: false; error: string; skipped: string[] };
 
-/** Split a typed progression on commas or dashes, keeping slash chords intact. */
+/** Split a typed progression on commas, dashes, pipes, or spaces, keeping slash chords intact. */
 export function splitProgressionEntry(raw: string): string[] {
   return raw
-    .split(/\s*(?:,|;|\||–|—|−|-)\s*/)
+    .replace(/[–—−]/g, '-')
+    .split(/[\s,;|-]+/)
     .map((part) => part.trim())
     .filter(Boolean);
 }
@@ -43,20 +44,45 @@ export function parseProgressionEntry(raw: string, tonic: string, mode: KeyMode)
   return { ok: false, error: parsed.error };
 }
 
+export function skippedChordNote(skipped: string[]): string {
+  if (skipped.length === 1) return `Skipped unrecognized chord: ${skipped[0]}`;
+  return `Skipped unrecognized chords: ${skipped.join(', ')}`;
+}
+
 /**
- * Accept one chord or a dashed/comma-separated progression such as I–V–vi–IV.
+ * Accept one chord or a separated progression such as I–V–vi–IV or Em7 A7 D Bm7.
  * Numerals resolve in the current key so a typed I stays the tonic.
+ * Unrecognized tokens are skipped when at least one chord parses.
  */
 export function parseProgressionEntries(raw: string, tonic: string, mode: KeyMode): ProgressionEntriesResult {
   const parts = splitProgressionEntry(raw);
-  if (parts.length === 0) return { ok: false, error: 'Type a chord name or Roman numeral.' };
+  if (parts.length === 0) return { ok: false, error: 'Type a chord name or Roman numeral.', skipped: [] };
   const entries: { token: string; symbol: string }[] = [];
+  const skipped: string[] = [];
+  let firstError = '';
   for (const part of parts) {
     const parsed = parseProgressionEntry(part, tonic, mode);
-    if (!parsed.ok) return parsed;
+    if (!parsed.ok) {
+      skipped.push(part);
+      if (!firstError) firstError = parsed.error;
+      continue;
+    }
     entries.push({ token: parsed.token, symbol: parsed.symbol });
   }
-  return { ok: true, entries };
+  if (entries.length === 0) {
+    return {
+      ok: false,
+      error: parts.length === 1 ? firstError : skippedChordNote(skipped),
+      skipped,
+    };
+  }
+  return { ok: true, entries, skipped };
+}
+
+/** Tokens from a progression list, dropping unrecognized entries. */
+export function progressionTokensFromText(raw: string, tonic: string, mode: KeyMode): string[] {
+  const parsed = parseProgressionEntries(raw, tonic, mode);
+  return parsed.ok ? parsed.entries.map((entry) => entry.token) : [];
 }
 
 /** Plain-language role for autocomplete-style suggestion rows. */

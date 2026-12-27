@@ -8,6 +8,8 @@ import {
   listNeckVoicings,
   parseProgressionEntries,
   parseProgressionEntry,
+  splitProgressionEntry,
+  skippedChordNote,
   plainLanguageRole,
   rankedSuggestionList,
   resolveProgressionShapes,
@@ -55,6 +57,7 @@ describe('parseProgressionEntry', () => {
   it('accepts a dashed Roman-numeral progression in the current key', () => {
     expect(parseProgressionEntries('I–V–vi–IV', 'C', 'major')).toEqual({
       ok: true,
+      skipped: [],
       entries: [
         { token: 'I', symbol: 'C' },
         { token: 'V', symbol: 'G' },
@@ -64,6 +67,7 @@ describe('parseProgressionEntry', () => {
     });
     expect(parseProgressionEntries('ii-V-I', 'C', 'major')).toEqual({
       ok: true,
+      skipped: [],
       entries: [
         { token: 'ii', symbol: 'Dm' },
         { token: 'V', symbol: 'G' },
@@ -72,6 +76,7 @@ describe('parseProgressionEntry', () => {
     });
     expect(parseProgressionEntries('Em7, A7, D, Bm7', 'C', 'major')).toMatchObject({
       ok: true,
+      skipped: [],
       entries: [
         { token: 'Em7', symbol: 'Em7' },
         { token: 'A7', symbol: 'A7' },
@@ -79,6 +84,64 @@ describe('parseProgressionEntry', () => {
         { token: 'Bm7', symbol: 'Bm7' },
       ],
     });
+  });
+
+  it('splits space, pipe, and mixed lists, including slash chords and accidentals', () => {
+    expect(parseProgressionEntries('Em7 A7 D Bm7', 'C', 'major')).toMatchObject({
+      ok: true,
+      skipped: [],
+      entries: [
+        { token: 'Em7', symbol: 'Em7' },
+        { token: 'A7', symbol: 'A7' },
+        { token: 'D', symbol: 'D' },
+        { token: 'Bm7', symbol: 'Bm7' },
+      ],
+    });
+    expect(parseProgressionEntries('C - G - Am - F', 'C', 'major')).toMatchObject({
+      ok: true,
+      entries: [
+        { token: 'C', symbol: 'C' },
+        { token: 'G', symbol: 'G' },
+        { token: 'Am', symbol: 'Am' },
+        { token: 'F', symbol: 'F' },
+      ],
+    });
+    expect(parseProgressionEntries('F#m | Bb | C#m7 | Am/F#', 'C', 'major')).toMatchObject({
+      ok: true,
+      skipped: [],
+      entries: [
+        { token: 'F#m', symbol: 'F#m' },
+        { token: 'Bb', symbol: 'Bb' },
+        { token: 'C#m7', symbol: 'C#m7' },
+        { token: 'Am/F#', symbol: 'Am/F#' },
+      ],
+    });
+    expect(parseProgressionEntries('Am/F#, C/G Dm/F', 'C', 'major')).toMatchObject({
+      ok: true,
+      entries: [
+        { token: 'Am/F#', symbol: 'Am/F#' },
+        { token: 'C/G', symbol: 'C/G' },
+        { token: 'Dm/F', symbol: 'Dm/F' },
+      ],
+    });
+  });
+
+  it('keeps recognized chords and reports skipped tokens', () => {
+    expect(parseProgressionEntries('Em7, notachord, D, ???', 'C', 'major')).toEqual({
+      ok: true,
+      skipped: ['notachord', '???'],
+      entries: [
+        { token: 'Em7', symbol: 'Em7' },
+        { token: 'D', symbol: 'D' },
+      ],
+    });
+    expect(parseProgressionEntries('nope alsobad', 'C', 'major')).toMatchObject({
+      ok: false,
+      skipped: ['nope', 'alsobad'],
+    });
+    expect(parseProgressionEntry('Em7', 'C', 'major').ok).toBe(true);
+    expect(skippedChordNote(['notachord'])).toBe('Skipped unrecognized chord: notachord');
+    expect(splitProgressionEntry('Em7, A7 D|Bm7')).toEqual(['Em7', 'A7', 'D', 'Bm7']);
   });
 });
 

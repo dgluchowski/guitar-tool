@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { decodeState, encodeState, mergeHashState, DEFAULT_STATE } from './appState';
+import {
+  applyProgressionQuery,
+  bootAppState,
+  decodeState,
+  encodeState,
+  mergeHashState,
+  readProgressionQuery,
+  DEFAULT_STATE,
+} from './appState';
 
 describe('decodeState', () => {
   it('spells flat roots and key tonics with sharps', () => {
@@ -250,5 +258,46 @@ describe('mergeHashState', () => {
     expect(next.leftHanded).toBe(false);
     expect(next.numFrets).toBe(15);
     expect(next.view).toBe('explore');
+  });
+});
+
+describe('progression query boot', () => {
+  it('reads comma-separated and encoded progression queries', () => {
+    expect(readProgressionQuery('?progression=Em7,A7,D,Bm7', '')).toBe('Em7,A7,D,Bm7');
+    expect(readProgressionQuery('?progression=Em7%2CA7%2CD%2CBm7', '')).toBe('Em7,A7,D,Bm7');
+    expect(readProgressionQuery('', '#progressions?progression=Em7,A7,D,Bm7')).toBe('Em7,A7,D,Bm7');
+    expect(readProgressionQuery('', '#v=explore')).toBeNull();
+    expect(readProgressionQuery('', '')).toBeNull();
+  });
+
+  it('boots Progressions from ?progression= and leaves the default landing alone otherwise', () => {
+    const booted = bootAppState('?progression=Em7,A7,D,Bm7', '');
+    expect(booted.view).toBe('progressions');
+    expect(booted.progression).toEqual(['Em7', 'A7', 'D', 'Bm7']);
+
+    const encoded = bootAppState('?progression=Em7%2CA7%2CD%2CBm7', '');
+    expect(encoded.view).toBe('progressions');
+    expect(encoded.progression).toEqual(['Em7', 'A7', 'D', 'Bm7']);
+
+    const hashed = bootAppState('', '#progressions?progression=C - G - Am - F');
+    expect(hashed.view).toBe('progressions');
+    expect(hashed.progression).toEqual(['C', 'G', 'Am', 'F']);
+
+    const slash = bootAppState('?progression=Am/F%23,C/G,F%23m7b5', '');
+    expect(slash.progression).toEqual(['Am/F#', 'C/G', 'F#m7b5']);
+
+    const defaults = bootAppState('', '');
+    expect(defaults.view).toBe('explore');
+    expect(defaults.progression).toEqual([]);
+  });
+
+  it('opens Progressions from a hash query after the session is already running', () => {
+    const next = applyProgressionQuery(
+      mergeHashState(DEFAULT_STATE, '#progressions?progression=Em7 A7 D Bm7'),
+      '',
+      '#progressions?progression=Em7 A7 D Bm7',
+    );
+    expect(next.view).toBe('progressions');
+    expect(next.progression).toEqual(['Em7', 'A7', 'D', 'Bm7']);
   });
 });
