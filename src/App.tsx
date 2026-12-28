@@ -13,6 +13,7 @@ const Dictionary = lazy(() => import('./components/Dictionary'));
 const Progressions = lazy(() => import('./components/Progressions'));
 const Genres = lazy(() => import('./components/Genres'));
 const Practice = lazy(() => import('./components/Practice'));
+const Translator = lazy(() => import('./components/Translator'));
 import { FRET_COUNTS, applyProgressionQuery, bootAppState, encodeState, mergeHashState } from './utils/appState';
 import type { AppState, View } from './utils/appState';
 import { reduceManualLink } from './utils/shell';
@@ -22,6 +23,7 @@ const TABS: { id: View; label: string }[] = [
   { id: 'progressions', label: 'Progressions' },
   { id: 'genres', label: 'Genres' },
   { id: 'practice', label: 'Practice' },
+  { id: 'translator', label: 'Tab ↔ Notation' },
 ];
 
 const THEME_COLOR = { dark: '#121110', light: '#f4f1eb' };
@@ -277,6 +279,8 @@ export default function App() {
             onToolChange={(practiceTool) => update({ practiceTool })}
           />
         )}
+
+        {state.view === 'translator' && <Translator tuning={state.tuning} numFrets={state.numFrets} />}
 
         {state.view === 'progressions' && (
           <Progressions

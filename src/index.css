@@ -1577,6 +1577,314 @@ input[type="range"] {
   }
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.translator-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.translator-lead,
+.translator-example-note,
+.translator-composer {
+  margin: 0.35rem 0 0;
+  color: var(--ink-secondary);
+  font-size: 0.9rem;
+}
+
+.translator-privacy {
+  margin: 0;
+  align-self: flex-start;
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--radius-full);
+  background: var(--ok-soft);
+  color: var(--ok-text);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.translator-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.translator-drop.is-over {
+  border-color: var(--accent-button);
+  background: var(--accent-soft);
+}
+
+.translator-drop p {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+
+.translator-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.translator-paste {
+  width: 100%;
+  min-height: 9rem;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.35;
+  resize: vertical;
+}
+
+.translator-warn {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-size: 0.875rem;
+}
+
+.translator-score-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.translator-stage {
+  overflow-x: auto;
+  padding: var(--space-2) 0;
+  background: var(--surface);
+}
+
+.score-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--ink);
+}
+
+.score-staff-line,
+.score-tab-line,
+.score-ledger,
+.score-bar,
+.score-stem {
+  stroke: currentColor;
+  fill: none;
+}
+
+.score-staff-line,
+.score-tab-line {
+  stroke-width: 1;
+  opacity: 0.85;
+}
+
+.score-ledger {
+  stroke-width: 1.1;
+}
+
+.score-bar {
+  stroke-width: 1.3;
+}
+
+.score-stem {
+  stroke-width: 1.2;
+}
+
+.score-notehead {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
+.score-notehead.is-open {
+  fill: var(--surface);
+}
+
+.score-dot {
+  fill: currentColor;
+}
+
+.score-beam {
+  stroke: currentColor;
+  stroke-width: 3.1;
+  stroke-linecap: butt;
+}
+
+.score-clef circle,
+.score-clef-dot {
+  fill: currentColor;
+}
+
+.score-flag,
+.score-rest-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.score-clef path,
+.score-clef-path,
+.score-accidental path,
+.score-rest-glyph,
+.score-rest-glyph path,
+.score-rest-glyph circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+.score-8vb,
+.score-measure-number,
+.score-tab-label,
+.score-time text {
+  fill: currentColor;
+  font-family: var(--font-sans);
+}
+
+.score-clef-glyph,
+.score-accidental-text {
+  fill: currentColor;
+  font-family: "Noto Music", "Noto Sans Symbols 2", "Segoe UI Symbol", serif;
+}
+
+.score-clef-glyph {
+  font-size: 30px;
+}
+
+.score-accidental-text {
+  font-size: 13px;
+}
+
+.score-8vb {
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.score-measure-number {
+  font-size: 10px;
+  fill: var(--ink-secondary);
+}
+
+.score-tab-label {
+  font-size: 9px;
+  fill: var(--ink-secondary);
+}
+
+.score-time text {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.score-rest {
+  fill: currentColor;
+}
+
+.score-fret-bg {
+  fill: var(--surface);
+}
+
+.score-fret {
+  fill: currentColor;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.score-fret.is-bad {
+  fill: var(--danger-text);
+}
+
+.score-dead-mark line,
+.score-slur {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.score-notehead.is-harmonic {
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+.score-notehead.is-harmonic.is-open {
+  fill: var(--surface);
+}
+
+.score-tech-label {
+  fill: currentColor;
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 700;
+  paint-order: stroke fill;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.score-th-label,
+.score-mark-label,
+.score-span-label,
+.score-bend-label {
+  fill: currentColor;
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.score-slide,
+.score-bend,
+.score-vibrato,
+.score-ghost-paren,
+.score-span-dash {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.score-span-dash {
+  stroke-dasharray: 3.5 3;
+}
+
+.score-bend-label {
+  font-size: 8px;
+}
+
+.score-tab-half {
+  fill: var(--surface);
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+@media (max-width: 640px) {
+  .translator-drop,
+  .translator-score-head,
+  .translator-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
