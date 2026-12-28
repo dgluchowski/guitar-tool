@@ -11,6 +11,7 @@ import {
   type NextChordSuggestion,
 } from '../utils/harmonicAnalysis';
 import type { KeyMode } from '../utils/keys';
+import type { Instrument } from '../utils/notes';
 import { notesForChord, voicePitchClasses, type NeckZoneChoice } from '../utils/engine';
 import { playChord, playProgression, stopAll } from '../utils/audio';
 import { progressionPlaybackKey } from '../utils/playbackKey';
@@ -31,6 +32,7 @@ import {
 
 interface Props {
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
   keyTonic: string;
@@ -59,6 +61,7 @@ function notesForSymbol(symbol: string, shape: ReturnType<typeof listNeckVoicing
 
 export function Progressions({
   tuning,
+  instrument = 'guitar',
   leftHanded,
   numFrets,
   keyTonic,
@@ -143,8 +146,8 @@ export function Progressions({
   }
 
   const progressionShapes = useMemo(
-    () => resolveProgressionShapes(chords, tuning, numFrets, neck, voicingIndexes),
-    [chords, tuning, numFrets, neck, voicingIndexes],
+    () => resolveProgressionShapes(chords, tuning, numFrets, neck, voicingIndexes, instrument),
+    [chords, tuning, numFrets, neck, voicingIndexes, instrument],
   );
 
   useEffect(() => () => stopAll(), []);
@@ -266,7 +269,7 @@ export function Progressions({
   const stepProgressionVoicing = (index: number, delta: number) => {
     const symbol = chords[index];
     if (!symbol) return;
-    const pool = listNeckVoicings(symbol, tuning, numFrets);
+    const pool = listNeckVoicings(symbol, tuning, numFrets, instrument);
     if (!pool.length) return;
     const current =
       voicingIndexes[index] != null
@@ -292,13 +295,13 @@ export function Progressions({
   };
 
   const suggestionShape = (s: NextChordSuggestion) => {
-    const pool = listNeckVoicings(s.symbol, tuning, numFrets);
+    const pool = listNeckVoicings(s.symbol, tuning, numFrets, instrument);
     const idx = clampVoicingIndex(suggestionVoicing[s.symbol] ?? 0, pool.length || 1);
     return { pool, idx, shape: pool[idx] ?? null };
   };
 
   const stepSuggestionVoicing = (symbol: string, delta: number) => {
-    const pool = listNeckVoicings(symbol, tuning, numFrets);
+    const pool = listNeckVoicings(symbol, tuning, numFrets, instrument);
     if (!pool.length) return;
     const current = clampVoicingIndex(suggestionVoicing[symbol] ?? 0, pool.length);
     const next = clampVoicingIndex(current + delta, pool.length);
@@ -702,6 +705,7 @@ export function Progressions({
         <ChordView
           chordSymbol={boardChord}
           tuning={tuning}
+          instrument={instrument}
           leftHanded={leftHanded}
           numFrets={numFrets}
           overrideShape={overrideShape}

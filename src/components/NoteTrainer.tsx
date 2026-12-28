@@ -9,6 +9,7 @@ import {
   samePitchClass,
   spellPitchClass,
   tuningUsesFlats,
+  type Instrument,
 } from '../utils/notes';
 import { readStoredNumber, writeStorage } from '../utils/storage';
 import { trainerEmptyMessage, trainerIdleCopy, trainerStringLabel } from '../utils/trainerCopy';
@@ -16,6 +17,7 @@ import { trainerEmptyMessage, trainerIdleCopy, trainerStringLabel } from '../uti
 interface Props {
   /** Current tuning's open-string notes, used for the optional fretboard hint. */
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
 }
@@ -31,7 +33,7 @@ function pickNext(pool: string[], current: string | null): string {
   return choices[Math.floor(Math.random() * choices.length)] ?? pool[0];
 }
 
-export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
+export function NoteTrainer({ tuning, instrument = 'guitar', leftHanded, numFrets }: Props) {
   const [naturalsOnly, setNaturalsOnly] = useState(true);
   const [showHint, setShowHint] = useState(false);
   const [tapMode, setTapMode] = useState(false);
@@ -362,6 +364,7 @@ export function NoteTrainer({ tuning, leftHanded, numFrets }: Props) {
           </div>
           <Fretboard
             tuning={tuning}
+            instrument={instrument}
             numFrets={numFrets}
             fretRange={[fretLo, Math.min(fretHi, numFrets)]}
             leftHanded={leftHanded}

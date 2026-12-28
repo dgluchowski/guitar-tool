@@ -10,13 +10,14 @@ import {
   type VoicingStyle,
 } from '../utils/engine';
 import { chordMarkerState, type ChordMarkerMode } from '../utils/catalog';
-import { noteAtFret, prefersFlatKey, spellChordSymbol, spellPitchClass, tuningUsesFlats } from '../utils/notes';
+import { noteAtFret, prefersFlatKey, spellChordSymbol, spellPitchClass, tuningUsesFlats, type Instrument } from '../utils/notes';
 import { colorForDegree } from '../utils/colors';
 import { playChord, stopAll } from '../utils/audio';
 
 interface Props {
   chordSymbol: string;
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
   /**
@@ -94,6 +95,7 @@ function inversionBadge(name: InversionName): string {
 export function ChordView({
   chordSymbol,
   tuning,
+  instrument = 'guitar',
   leftHanded,
   numFrets,
   overrideShape = null,
@@ -119,8 +121,8 @@ export function ChordView({
   const flats = prefersFlatKey(noteSet.root) || tuningUsesFlats(tuning);
   const spell = (pc: string) => spellPitchClass(pc, flats);
   const buckets = useMemo(
-    () => findChordShapesByPosition(chordSymbol, tuning, { maxFrets: numFrets, voicingStyle, stringGroup }),
-    [chordSymbol, tuning, numFrets, voicingStyle, stringGroup],
+    () => findChordShapesByPosition(chordSymbol, tuning, { maxFrets: numFrets, voicingStyle, stringGroup, instrument }),
+    [chordSymbol, tuning, numFrets, voicingStyle, stringGroup, instrument],
   );
 
   const zoneOk = zoneId === 'all' || buckets.some((b) => b.zone.id === zoneId);
@@ -237,6 +239,7 @@ export function ChordView({
       <div className="panel">
         <Fretboard
           tuning={tuning}
+          instrument={instrument}
           numFrets={numFrets}
           fretRange={[0, numFrets]}
           leftHanded={leftHanded}

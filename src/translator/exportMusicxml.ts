@@ -90,8 +90,13 @@ function noteXml(note: ScoreNote, stringCount: number): string {
 }
 
 /** Export a fingered score as MusicXML with pitch plus string/fret. */
-export function exportMusicXml(score: Score, tuning: string[]): string {
+export function exportMusicXml(score: Score, tuning: string[], clef: 'treble' | 'bass' = 'treble'): string {
   const fifths = score.keyFifths;
+  const clefXml =
+    clef === 'bass'
+      ? '<clef><sign>F</sign><line>4</line><clef-octave-change>-1</clef-octave-change></clef>'
+      : '<clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>';
+  const partName = clef === 'bass' ? 'Bass' : 'Guitar';
   const measures = score.measures
     .map((measure, index) => {
       const prev = score.measures[index - 1];
@@ -102,7 +107,7 @@ export function exportMusicXml(score: Score, tuning: string[]): string {
         <divisions>${score.divisions}</divisions>
         <key><fifths>${fifths}</fifths></key>
         <time><beats>${measure.beats}</beats><beat-type>${measure.beatType}</beat-type></time>
-        <clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>
+        ${clefXml}
         <staff-details>
           <staff-lines>${tuning.length}</staff-lines>
 ${tuning
@@ -158,7 +163,7 @@ ${attrs ? `${attrs}\n` : ''}${body.join('\n')}
     <creator type="composer">${escapeXml(score.composer)}</creator>
   </identification>
   <part-list>
-    <score-part id="P1"><part-name>Guitar</part-name></score-part>
+    <score-part id="P1"><part-name>${partName}</part-name></score-part>
   </part-list>
   <part id="P1">
 ${measures}

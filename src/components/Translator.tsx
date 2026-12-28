@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ScoreView from './ScoreView';
 import TempoControl from './TempoControl';
-import { TRANSLATOR_EXAMPLES } from '../translator/examples';
+import { BASS_TRANSLATOR_EXAMPLES, TRANSLATOR_EXAMPLES } from '../translator/examples';
+import type { Instrument } from '../utils/notes';
 import { exportAsciiTab } from '../translator/exportAscii';
 import { exportMusicXml } from '../translator/exportMusicxml';
 import { downloadScorePdf } from '../translator/exportPdf';
@@ -17,6 +18,7 @@ import { playTimedChords, stopAll } from '../utils/audio';
 interface Props {
   tuning: string[];
   numFrets: number;
+  instrument?: Instrument;
 }
 
 const ACCEPT = '.musicxml,.xml,.mxl,.mid,.midi,.txt,.tab,text/plain,application/xml,audio/midi';
@@ -31,7 +33,9 @@ function downloadText(filename: string, text: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
-export function Translator({ tuning, numFrets }: Props) {
+export function Translator({ tuning, numFrets, instrument = 'guitar' }: Props) {
+  const clef = instrument === 'bass' ? 'bass' : 'treble';
+  const examples = instrument === 'bass' ? BASS_TRANSLATOR_EXAMPLES : TRANSLATOR_EXAMPLES;
   const [score, setScore] = useState<Score | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [paste, setPaste] = useState('');
@@ -175,7 +179,7 @@ export function Translator({ tuning, numFrets }: Props) {
           <div>
             <h2 className="title">Tab ↔ Notation</h2>
             <p className="translator-lead">
-              Drop sheet music or ASCII tab and read both views together. Fingerings follow the tuning selected above.
+              Drop sheet music or ASCII tab and read both views together. Fingerings follow the instrument and tuning selected above.
             </p>
           </div>
           <p className="translator-privacy">100% in your browser — files never leave your device.</p>
@@ -215,7 +219,7 @@ export function Translator({ tuning, numFrets }: Props) {
         </div>
 
         <div className="translator-examples" role="group" aria-label="Example scores">
-          {TRANSLATOR_EXAMPLES.map((example) => (
+          {examples.map((example) => (
             <button
               key={example.id}
               type="button"
@@ -228,8 +232,9 @@ export function Translator({ tuning, numFrets }: Props) {
           ))}
         </div>
         <p className="translator-example-note">
-          Examples: Fernando Sor, Lesson No. 1, Op. 60; Matteo Carcassi, Prelude 2 in A Minor, Op. 59; and an original
-          riff.
+          {instrument === 'bass'
+            ? 'Example: an original 8-bar funk-rock bass groove with slides, hammer-ons, and dead notes.'
+            : 'Examples: Fernando Sor, Lesson No. 1, Op. 60; Matteo Carcassi, Prelude 2 in A Minor, Op. 59; and an original riff.'}
         </p>
 
         <label className="field">
@@ -336,7 +341,7 @@ export function Translator({ tuning, numFrets }: Props) {
                 type="button"
                 className="btn"
                 onClick={() =>
-                  downloadText(`${score.title || 'score'}.musicxml`, exportMusicXml(score, scoreTuning), 'application/xml')
+                  downloadText(`${score.title || 'score'}.musicxml`, exportMusicXml(score, scoreTuning, clef), 'application/xml')
                 }
               >
                 Download MusicXML
@@ -348,7 +353,7 @@ export function Translator({ tuning, numFrets }: Props) {
                 disabled={pdfBusy}
                 onClick={() => {
                   setPdfBusy(true);
-                  void downloadScorePdf(score, scoreTuning, viewMode).finally(() => setPdfBusy(false));
+                  void downloadScorePdf(score, scoreTuning, viewMode, clef).finally(() => setPdfBusy(false));
                 }}
               >
                 {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}
@@ -357,7 +362,7 @@ export function Translator({ tuning, numFrets }: Props) {
           </div>
           <TempoControl value={bpm} onChange={setBpm} />
           <div className="translator-stage" ref={stageRef} data-testid="translator-stage">
-            <ScoreView score={score} tuning={scoreTuning} width={width} mode={viewMode} />
+            <ScoreView score={score} tuning={scoreTuning} width={width} mode={viewMode} clef={clef} />
           </div>
         </section>
       )}

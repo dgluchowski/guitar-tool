@@ -1,4 +1,5 @@
 import { notesForChord, findChordShapesByPosition, type ChordShape, type NeckZoneChoice, selectProgressionVoicings } from './engine';
+import type { Instrument } from './notes';
 import { isChordSymbolToken, parseChordSymbol } from './chordSymbol';
 import {
   suggestNextChords,
@@ -125,9 +126,14 @@ export function rankedSuggestionList(
 }
 
 /** Voicings ordered low → high on the neck for arrow stepping. */
-export function listNeckVoicings(symbol: string, tuning: string[], maxFrets: number): ChordShape[] {
+export function listNeckVoicings(
+  symbol: string,
+  tuning: string[],
+  maxFrets: number,
+  instrument?: Instrument,
+): ChordShape[] {
   if (!symbol || tuning.length < 2) return [];
-  const buckets = findChordShapesByPosition(symbol, tuning, { maxFrets });
+  const buckets = findChordShapesByPosition(symbol, tuning, { maxFrets, instrument });
   const seen = new Set<string>();
   const shapes: ChordShape[] = [];
   for (const bucket of buckets) {
@@ -153,12 +159,13 @@ export function resolveProgressionShapes(
   maxFrets: number,
   neck: NeckZoneChoice,
   voicingIndexes: readonly (number | null | undefined)[],
+  instrument?: Instrument,
 ): (ChordShape | null)[] {
-  const defaults = selectProgressionVoicings(symbols, tuning, maxFrets, neck);
+  const defaults = selectProgressionVoicings(symbols, tuning, maxFrets, neck, instrument);
   return symbols.map((symbol, i) => {
     const choice = voicingIndexes[i];
     if (choice == null) return defaults[i] ?? null;
-    const pool = listNeckVoicings(symbol, tuning, maxFrets);
+    const pool = listNeckVoicings(symbol, tuning, maxFrets, instrument);
     if (!pool.length) return defaults[i] ?? null;
     return pool[clampVoicingIndex(choice, pool.length)] ?? null;
   });

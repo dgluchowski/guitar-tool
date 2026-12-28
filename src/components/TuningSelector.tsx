@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Note } from 'tonal';
-import { findTuningPreset, standardTuningForCount, STRING_COUNTS, TUNINGS } from '../utils/notes';
+import {
+  findTuningPreset,
+  standardTuningForCount,
+  stringCountsFor,
+  tuningsFor,
+  type Instrument,
+} from '../utils/notes';
 import { guitarStringNumber } from '../utils/trainerCopy';
 import {
   MAX_TUNING_STRINGS,
@@ -15,6 +21,8 @@ const PITCH_CLASSES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#
 const NARROW_QUERY = '(max-width: 720px)';
 
 interface Props {
+  instrument: Instrument;
+  onInstrumentChange: (instrument: Instrument) => void;
   tuning: string[];
   onChange: (tuning: string[]) => void;
   custom: boolean;
@@ -22,8 +30,8 @@ interface Props {
 }
 
 /** Does the current tuning match a named preset? */
-function matchingPresetId(tuning: string[]): string {
-  return findTuningPreset(tuning)?.id ?? 'custom';
+function matchingPresetId(tuning: string[], instrument: Instrument): string {
+  return findTuningPreset(tuning, instrument)?.id ?? 'custom';
 }
 
 function subscribeNarrow(onChange: () => void) {
@@ -42,8 +50,15 @@ function useNarrow(): boolean {
   return useSyncExternalStore(subscribeNarrow, narrowNow, () => false);
 }
 
-export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Props) {
-  const selected = custom ? 'custom' : matchingPresetId(tuning);
+export function TuningSelector({
+  instrument,
+  onInstrumentChange,
+  tuning,
+  onChange,
+  custom,
+  onCustomChange,
+}: Props) {
+  const selected = custom ? 'custom' : matchingPresetId(tuning, instrument);
   const narrow = useNarrow();
   const [expanded, setExpanded] = useState(false);
 
@@ -53,6 +68,8 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
   const [imported, setImported] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const presets = tuningsFor(instrument);
+  const counts = stringCountsFor(instrument);
 
   useEffect(
     () => () => {
@@ -66,7 +83,7 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
       onCustomChange(true);
       return;
     }
-    const preset = TUNINGS.find((t) => t.id === id);
+    const preset = presets.find((t) => t.id === id);
     if (preset) {
       onCustomChange(false);
       onChange([...preset.strings]);
@@ -75,7 +92,7 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
 
   const handleStringCount = (count: number) => {
     if (count === tuning.length) return;
-    const preset = standardTuningForCount(count);
+    const preset = standardTuningForCount(count, instrument);
     if (!preset) return;
     onCustomChange(false);
     onChange([...preset.strings]);
@@ -145,11 +162,11 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
     onChange(parsed);
   };
 
-  const presetsForCount = TUNINGS.filter((t) => t.strings.length === tuning.length);
-  const selectedPreset = selected === 'custom' ? undefined : TUNINGS.find((t) => t.id === selected);
-  const stringCountOptions = (STRING_COUNTS as readonly number[]).includes(tuning.length)
-    ? STRING_COUNTS
-    : [...STRING_COUNTS, tuning.length].sort((a, b) => a - b);
+  const presetsForCount = presets.filter((t) => t.strings.length === tuning.length);
+  const selectedPreset = selected === 'custom' ? undefined : presets.find((t) => t.id === selected);
+  const stringCountOptions = (counts as readonly number[]).includes(tuning.length)
+    ? counts
+    : [...counts, tuning.length].sort((a, b) => a - b);
   const showEditor = !narrow || expanded;
 
   return (
@@ -172,20 +189,37 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
       {showEditor && (
         <>
           <div className="control-row">
-            <label className="field">
-              Strings
-              <select
-                value={tuning.length}
-                onChange={(e) => handleStringCount(Number(e.target.value))}
-                className="control"
-              >
-                {stringCountOptions.map((count) => (
-                  <option key={count} value={count}>
-                    {count}
-                  </option>
+            <div className="field">
+              Instrument
+              <div className="seg" role="group" aria-label="Instrument">
+                {(['guitar', 'bass'] as const).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={instrument === id}
+                    onClick={() => onInstrumentChange(id)}
+                  >
+                    {id === 'bass' ? 'Bass' : 'Guitar'}
+                  </button>
                 ))}
-              </select>
-            </label>
+              </div>
+            </div>
+
+            <div className="field">
+              Strings
+              <div className="seg" role="group" aria-label="String count">
+                {stringCountOptions.map((count) => (
+                  <button
+                    key={count}
+                    type="button"
+                    aria-pressed={tuning.length === count}
+                    onClick={() => handleStringCount(count)}
+                  >
+                    {count}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <label className="field">
               Tuning

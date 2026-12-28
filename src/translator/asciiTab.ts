@@ -263,8 +263,10 @@ function inferOctaves(labelsHighToLow: string[], fallback: string[]): string[] {
   if (labelsMatchTuning(labelsHighToLow, fallback)) return fallback;
   const pcs = labelsHighToLow.map((label) => normalizePitchClass(label));
   const names: string[] = [];
-  let octave = 4;
-  let prevMidi = 76;
+  const highFallback = fallback[fallback.length - 1];
+  const highOctave = highFallback?.match(/-?\d+$/)?.[0];
+  let octave = highOctave != null ? Number(highOctave) : 4;
+  let prevMidi = (midiFromNoteName(highFallback ?? '') ?? 76) + 1;
   for (let i = 0; i < pcs.length; i++) {
     let name = `${pcs[i]}${octave}`;
     let midi = midiFromNoteName(name) ?? 64;

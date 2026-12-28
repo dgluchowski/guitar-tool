@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type SVGProps } from 'react';
 import { Note } from 'tonal';
-import { noteAtFret, pitchClassAtFret, spellNoteName, spellPitchClass, SINGLE_DOT_FRETS, DOUBLE_DOT_FRETS } from '../utils/notes';
+import { noteAtFret, pitchClassAtFret, spellNoteName, spellPitchClass, SINGLE_DOT_FRETS, DOUBLE_DOT_FRETS, type Instrument } from '../utils/notes';
 import { contrastText } from '../utils/colors';
 import {
   clampFretCell,
@@ -47,6 +47,8 @@ export interface FretboardProps {
   mutedStrings?: number[];
   /** Spell note names with flats (Bb, Eb) instead of sharps. */
   spellFlats?: boolean;
+  /** Bass draws thicker strings and names itself as a bass neck. */
+  instrument?: Instrument;
   /** Called when a note marker is clicked. `note` includes the octave. */
   onCellClick?: (stringIndex: number, fret: number, note: string) => void;
 }
@@ -101,6 +103,7 @@ export function Fretboard({
   positions,
   mutedStrings,
   spellFlats = false,
+  instrument = 'guitar',
   onCellClick,
 }: FretboardProps) {
   const uid = useId().replace(/:/g, '');
@@ -112,7 +115,7 @@ export function Fretboard({
   const muted = useMemo(() => new Set(mutedStrings ?? []), [mutedStrings]);
   const description = useMemo(() => {
     const openName = (note: string) => (note ? spellPitchClass(note, spellFlats) : '');
-    const parts = [`Guitar fretboard, ${numStrings} strings, frets ${lo} to ${hi}`];
+    const parts = [`${instrument === 'bass' ? 'Bass' : 'Guitar'} fretboard, ${numStrings} strings, frets ${lo} to ${hi}`];
     if (positions?.length) {
       const placed = positions
         .map((p) => {
@@ -133,7 +136,7 @@ export function Fretboard({
       parts.push(`Muted: ${names.join(', ')}`);
     }
     return parts.join('. ');
-  }, [hi, highlightedNotes, lo, mutedStrings, numStrings, positions, spellFlats, tuning]);
+  }, [hi, highlightedNotes, instrument, lo, mutedStrings, numStrings, positions, spellFlats, tuning]);
 
   const fretNumbers = fretNumbersBetween(lo, hi);
   const [active, setActive] = useState<FretCell>(() => {
@@ -375,7 +378,8 @@ export function Fretboard({
           const y = stringY(i);
           const x1 = fx(showOpen ? PAD_L : nutX);
           const x2 = fx(gridRight);
-          const thickness = 1.15 + (numStrings - 1 - i) * 0.42;
+          const thickness =
+            instrument === 'bass' ? 1.85 + (numStrings - 1 - i) * 0.72 : 1.15 + (numStrings - 1 - i) * 0.42;
           return (
             <g key={`string-${i}`}>
               <line x1={x1} y1={y + 1} x2={x2} y2={y + 1} stroke="rgba(0,0,0,0.35)" strokeWidth={thickness} strokeLinecap="round" />

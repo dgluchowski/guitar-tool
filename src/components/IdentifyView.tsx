@@ -3,11 +3,12 @@ import { Chord } from 'tonal';
 import Fretboard, { type CellMarker } from './Fretboard';
 import { CHORD_QUALITIES, identifyStatusCopy, openChordTarget } from '../utils/catalog';
 import { degreeLabel } from '../utils/engine';
-import { noteAtFret, spellChordSymbol, spellPitchClass, tuningUsesFlats } from '../utils/notes';
+import { noteAtFret, spellChordSymbol, spellPitchClass, tuningUsesFlats, type Instrument } from '../utils/notes';
 import { playChord, stopAll } from '../utils/audio';
 
 interface Props {
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
   onOpenChord: (root: string, quality: string) => void;
@@ -58,7 +59,7 @@ export function IdentifyResults({
   );
 }
 
-export function IdentifyView({ tuning, leftHanded, numFrets, onOpenChord }: Props) {
+export function IdentifyView({ tuning, instrument = 'guitar', leftHanded, numFrets, onOpenChord }: Props) {
   const tuningKey = tuning.join(',');
   const [trackedKey, setTrackedKey] = useState(tuningKey);
   const [frets, setFrets] = useState<(number | null)[]>(() => tuning.map(() => null));
@@ -116,6 +117,7 @@ export function IdentifyView({ tuning, leftHanded, numFrets, onOpenChord }: Prop
       <div className="panel">
         <Fretboard
           tuning={tuning}
+          instrument={instrument}
           numFrets={numFrets}
           fretRange={[0, numFrets]}
           leftHanded={leftHanded}

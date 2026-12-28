@@ -3,13 +3,14 @@ import Fretboard, { type HighlightMap } from './Fretboard';
 import { notesForScale, voicePitchClasses } from '../utils/engine';
 import { colorForDegree } from '../utils/colors';
 import { playChord, playSequence, stopAll } from '../utils/audio';
-import { scaleUsesFlats, spellChordSymbol, spellPitchClass } from '../utils/notes';
+import { scaleUsesFlats, spellChordSymbol, spellPitchClass, type Instrument } from '../utils/notes';
 import { chordsInScale, positionOptionLabel, scalePositions, scaleToneMatchesChord } from '../utils/scalePositions';
 
 interface Props {
   root: string;
   scaleType: string;
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
 }
@@ -46,7 +47,7 @@ export function ScaleLegend({
   );
 }
 
-export function ScaleView({ root, scaleType, tuning, leftHanded, numFrets }: Props) {
+export function ScaleView({ root, scaleType, tuning, instrument = 'guitar', leftHanded, numFrets }: Props) {
   const [posIdx, setPosIdx] = useState(0);
   const [chordIdx, setChordIdx] = useState(0);
   const [marker, setMarker] = useState<'degree' | 'note'>('degree');
@@ -154,6 +155,7 @@ export function ScaleView({ root, scaleType, tuning, leftHanded, numFrets }: Pro
       <div className="panel">
         <Fretboard
           tuning={tuning}
+          instrument={instrument}
           numFrets={numFrets}
           fretRange={fretRange}
           leftHanded={leftHanded}

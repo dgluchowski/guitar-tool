@@ -13,7 +13,14 @@ function selectByLabel(html: string, label: string): string {
 describe('custom string numbers', () => {
   it('numbers low E as 6 and high E as 1', () => {
     const html = renderToStaticMarkup(
-      <TuningSelector tuning={STANDARD} custom onChange={() => {}} onCustomChange={() => {}} />,
+      <TuningSelector
+        instrument="guitar"
+        onInstrumentChange={() => {}}
+        tuning={STANDARD}
+        custom
+        onChange={() => {}}
+        onCustomChange={() => {}}
+      />,
     );
     const numbers = [...html.matchAll(/class="string-index">(\d+)</g)].map((match) => match[1]);
     expect(numbers).toEqual(['6', '5', '4', '3', '2', '1']);
@@ -38,7 +45,14 @@ describe('custom string numbers', () => {
 describe('flat pitch dropdown', () => {
   it('keeps Eb in the pitch control instead of swapping it for D#', () => {
     const html = renderToStaticMarkup(
-      <TuningSelector tuning={FLAT} custom onChange={() => {}} onCustomChange={() => {}} />,
+      <TuningSelector
+        instrument="guitar"
+        onInstrumentChange={() => {}}
+        tuning={FLAT}
+        custom
+        onChange={() => {}}
+        onCustomChange={() => {}}
+      />,
     );
     const low = selectByLabel(html, 'String 6 pitch');
     expect(low).toContain('<option value="Eb" selected="">Eb</option>');

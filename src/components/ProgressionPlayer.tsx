@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveProgression, type KeyMode } from '../utils/keys';
 import { notesForChord, selectProgressionVoicings, voicePitchClasses, type ChordShape } from '../utils/engine';
-import { noteAtFret } from '../utils/notes';
+import { noteAtFret, type Instrument } from '../utils/notes';
 import { playProgression, stopAll } from '../utils/audio';
 import { playerPlaybackKey } from '../utils/playbackKey';
 import TempoControl from './TempoControl';
@@ -15,6 +15,7 @@ interface Props {
   beatsPerChord?: number;
   /** When set, playback uses a fretted shape in the open zone instead of a pitch-class stack. */
   tuning?: string[];
+  instrument?: Instrument;
   numFrets?: number;
 }
 
@@ -30,6 +31,7 @@ export function ProgressionPlayer({
   onSelectChord,
   beatsPerChord = 4,
   tuning,
+  instrument,
   numFrets = 15,
 }: Props) {
   const [bpm, setBpm] = useState(90);
@@ -45,8 +47,8 @@ export function ProgressionPlayer({
   );
 
   const shapes = useMemo(
-    () => (tuning && tuning.length >= 2 ? selectProgressionVoicings(chords, tuning, numFrets, 'open') : null),
-    [chords, numFrets, tuning],
+    () => (tuning && tuning.length >= 2 ? selectProgressionVoicings(chords, tuning, numFrets, 'open', instrument) : null),
+    [chords, instrument, numFrets, tuning],
   );
 
   const progressionKey = playerPlaybackKey({ keyTonic, keyMode, numerals, tuning, numFrets });

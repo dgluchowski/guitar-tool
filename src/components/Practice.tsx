@@ -3,9 +3,11 @@ import NoteTrainer from './NoteTrainer';
 import EarTraining from './EarTraining';
 import Metronome from './Metronome';
 import type { PracticeTool } from '../utils/appState';
+import type { Instrument } from '../utils/notes';
 
 interface Props {
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
   tool: PracticeTool;
@@ -19,7 +21,7 @@ const TOOLS: { id: PracticeTool; label: string }[] = [
   { id: 'metronome', label: 'Metronome' },
 ];
 
-export function Practice({ tuning, leftHanded, numFrets, tool, onToolChange }: Props) {
+export function Practice({ tuning, instrument = 'guitar', leftHanded, numFrets, tool, onToolChange }: Props) {
   return (
     <div className="stack">
       <div className="seg" role="group" aria-label="Practice tool">
@@ -31,7 +33,7 @@ export function Practice({ tuning, leftHanded, numFrets, tool, onToolChange }: P
       </div>
 
       {tool === 'tuner' && <Tuner tuning={tuning} />}
-      {tool === 'trainer' && <NoteTrainer tuning={tuning} leftHanded={leftHanded} numFrets={numFrets} />}
+      {tool === 'trainer' && <NoteTrainer tuning={tuning} instrument={instrument} leftHanded={leftHanded} numFrets={numFrets} />}
       {tool === 'ear' && <EarTraining />}
       {tool === 'metronome' && <Metronome />}
     </div>

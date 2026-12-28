@@ -391,7 +391,7 @@ function fillHarmonicPitch(note: ScoreNote, tuning: string[] | null, fifths: num
 }
 
 /** Parse a MusicXML document into the translator score model. */
-export function parseMusicXml(xml: string): Score {
+export function parseMusicXml(xml: string, fallbackStrings = 6): Score {
   let root: XmlNode;
   try {
     root = timewiseToPartwise(parseXml(xml));
@@ -514,7 +514,7 @@ export function parseMusicXml(xml: string): Score {
   }
 
   if (!measures.length) fail('This MusicXML file has no measures.');
-  const stringCount = sourceTuning?.length ?? 6;
+  const stringCount = sourceTuning?.length ?? fallbackStrings;
   convertXmlStrings(measures, stringCount);
   for (const measure of measures) {
     for (const note of measure.notes) fillHarmonicPitch(note, sourceTuning, keyFifths);

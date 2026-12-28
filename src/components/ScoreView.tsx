@@ -40,18 +40,22 @@ import {
 } from '../translator/layout';
 import { BEAM_STACK, beamStrokes, durationBeamLevel, uniqueBeamStems } from '../translator/beams';
 import type { LaidEvent, LaidMeasure, LaidNote, LaidSystem, ScoreViewMode } from '../translator/layout';
+import type { ScoreClef } from '../translator/pitch';
 import type { Score } from '../translator/types';
-import { AccidentalGlyph, CLEF_WIDTH, RestGlyph, TrebleClefGlyph } from './ScoreGlyphs';
+import { AccidentalGlyph, BASS_CLEF_WIDTH, BassClefGlyph, CLEF_WIDTH, RestGlyph, TrebleClefGlyph } from './ScoreGlyphs';
 
 interface Props {
   score: Score;
   tuning: string[];
   width: number;
   mode?: ScoreViewMode;
+  clef?: ScoreClef;
 }
 
 const KEY_SHARP_POS = [8, 5, 9, 6, 3, 7, 4];
 const KEY_FLAT_POS = [4, 7, 3, 6, 2, 5, 1];
+const BASS_KEY_SHARP_POS = [6, 3, 7, 4, 1, 5, 2];
+const BASS_KEY_FLAT_POS = [2, 5, 1, 4, 0, 3, -1];
 
 function DeadNotehead({ x, y }: { x: number; y: number }) {
   return (
@@ -440,11 +444,12 @@ function RestMark({ x, staffTop, type }: { x: number; staffTop: number; type: st
   return <RestGlyph x={x} staffTop={staffTop} type={type} />;
 }
 
-function Clef({ x, staffTop }: { x: number; staffTop: number }) {
+function Clef({ x, staffTop, clef }: { x: number; staffTop: number; clef: ScoreClef }) {
+  const width = clef === 'bass' ? BASS_CLEF_WIDTH : CLEF_WIDTH;
   return (
     <g>
-      <TrebleClefGlyph x={x} staffTop={staffTop} />
-      <text className="score-8vb" x={x + CLEF_WIDTH / 2} y={staffTop + STAFF_SPACE * 4 + 26} textAnchor="middle">
+      {clef === 'bass' ? <BassClefGlyph x={x} staffTop={staffTop} /> : <TrebleClefGlyph x={x} staffTop={staffTop} />}
+      <text className="score-8vb" x={x + width / 2} y={staffTop + STAFF_SPACE * 4 + 26} textAnchor="middle">
         8
       </text>
     </g>
@@ -804,9 +809,11 @@ function MeasureNotes({
   );
 }
 
-/** Synced treble-8vb staff and guitar tab. */
-export function ScoreView({ score, tuning, width, mode = 'both' }: Props) {
-  const layout = layoutScore(score, width, tuning.length, mode);
+/** Synced notation staff and tab. Guitar uses treble 8vb; bass uses bass clef 8vb. */
+export function ScoreView({ score, tuning, width, mode = 'both', clef = 'treble' }: Props) {
+  const layout = layoutScore(score, width, tuning.length, mode, clef);
+  const sharpPos = clef === 'bass' ? BASS_KEY_SHARP_POS : KEY_SHARP_POS;
+  const flatPos = clef === 'bass' ? BASS_KEY_FLAT_POS : KEY_FLAT_POS;
   const showNotation = mode !== 'tab';
   const showTab = mode !== 'notation';
   const showTabRhythm = mode === 'tab';
@@ -817,7 +824,7 @@ export function ScoreView({ score, tuning, width, mode = 'both' }: Props) {
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       width="100%"
       role="img"
-      aria-label={`${score.title} in standard notation and guitar tab`}
+      aria-label={`${score.title} in standard notation and ${clef === 'bass' ? 'bass' : 'guitar'} tab`}
     >
       {layout.systems.map((system, systemIndex) => {
         const top = staffY(system.y, system.staffOffset);
@@ -889,10 +896,10 @@ export function ScoreView({ score, tuning, width, mode = 'both' }: Props) {
                     />
                   )}
 
-                  {showNotation && measure.showClef && <Clef x={measure.x + 6} staffTop={top} />}
+                  {showNotation && measure.showClef && <Clef x={measure.x + 6} staffTop={top} clef={clef} />}
                   {showNotation && measure.showKey &&
                     Array.from({ length: Math.abs(score.keyFifths) }, (_, i) => {
-                      const pos = score.keyFifths > 0 ? KEY_SHARP_POS[i] : KEY_FLAT_POS[i];
+                      const pos = score.keyFifths > 0 ? sharpPos[i] : flatPos[i];
                       const x = measure.x + (measure.showClef ? 40 : 8) + i * 11;
                       return (
                         <AccidentalMark

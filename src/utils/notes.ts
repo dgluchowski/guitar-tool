@@ -6,12 +6,17 @@ export type TuningSource = {
   url: string;
 };
 
+/** Guitar or bass. Bass tunings sit an octave below the matching guitar strings. */
+export type Instrument = 'guitar' | 'bass';
+
 /** A tuning is the list of open-string notes, ordered low (thickest) to high (thinnest). */
 export type Tuning = {
   id: string;
   name: string;
   /** Open-string notes with octave, low to high, e.g. ["E2","A2","D3","G3","B3","E4"]. */
   strings: string[];
+  /** Guitar unless this preset belongs to bass. */
+  instrument?: Instrument;
   /** Shown when this preset is selected. Band names appear only when the source states them. */
   sources?: TuningSource[];
 };
@@ -75,11 +80,79 @@ export const TUNINGS: Tuning[] = [
 
 export const DEFAULT_TUNING = TUNINGS[0];
 
+/** 4-, 5-, and 6-string bass presets. Concert pitch, low to high. */
+export const BASS_TUNINGS: Tuning[] = [
+  { id: 'bass-standard', name: 'Standard', instrument: 'bass', strings: ['E1', 'A1', 'D2', 'G2'] },
+  { id: 'bass-drop-d', name: 'Drop D', instrument: 'bass', strings: ['D1', 'A1', 'D2', 'G2'] },
+  { id: 'bass-half-step-down', name: 'E♭ / Half-step down', instrument: 'bass', strings: ['Eb1', 'Ab1', 'Db2', 'Gb2'] },
+  { id: 'bass-d-standard', name: 'D Standard', instrument: 'bass', strings: ['D1', 'G1', 'C2', 'F2'] },
+  { id: 'bass-drop-c', name: 'Drop C', instrument: 'bass', strings: ['C1', 'G1', 'C2', 'F2'] },
+  { id: 'bass-c-standard', name: 'C Standard', instrument: 'bass', strings: ['C1', 'F1', 'Bb1', 'Eb2'] },
+  { id: 'bass-standard-5', name: 'Standard', instrument: 'bass', strings: ['B0', 'E1', 'A1', 'D2', 'G2'] },
+  { id: 'bass-drop-a-5', name: 'Drop A', instrument: 'bass', strings: ['A0', 'E1', 'A1', 'D2', 'G2'] },
+  {
+    id: 'bass-half-step-down-5',
+    name: 'B♭ Standard / Half-step down',
+    instrument: 'bass',
+    strings: ['Bb0', 'Eb1', 'Ab1', 'Db2', 'Gb2'],
+  },
+  { id: 'bass-tenor', name: 'Tenor / High-C', instrument: 'bass', strings: ['E1', 'A1', 'D2', 'G2', 'C3'] },
+  { id: 'bass-standard-6', name: 'Standard', instrument: 'bass', strings: ['B0', 'E1', 'A1', 'D2', 'G2', 'C3'] },
+  { id: 'bass-drop-a-6', name: 'Drop A', instrument: 'bass', strings: ['A0', 'E1', 'A1', 'D2', 'G2', 'C3'] },
+];
+
+export const DEFAULT_BASS_TUNING = BASS_TUNINGS[0];
+
+/** Guitar presets plus bass presets. Guitar ids stay unique. */
+export const ALL_TUNINGS: Tuning[] = [...TUNINGS, ...BASS_TUNINGS];
+
 /** String counts the tuning picker offers as a filter. */
 export const STRING_COUNTS = [6, 7, 8] as const;
 
-/** The usual "standard" preset for 6, 7, or 8 strings. */
-export function standardTuningForCount(count: number): Tuning | undefined {
+/** String counts a bass offers. */
+export const BASS_STRING_COUNTS = [4, 5, 6] as const;
+
+export function tuningsFor(instrument: Instrument): Tuning[] {
+  return instrument === 'bass' ? BASS_TUNINGS : TUNINGS;
+}
+
+export function stringCountsFor(instrument: Instrument): readonly number[] {
+  return instrument === 'bass' ? BASS_STRING_COUNTS : STRING_COUNTS;
+}
+
+export function defaultTuningFor(instrument: Instrument): Tuning {
+  return instrument === 'bass' ? DEFAULT_BASS_TUNING : DEFAULT_TUNING;
+}
+
+/** True when this open-string set matches a named bass preset. */
+export function isBassTuning(tuning: string[]): boolean {
+  return BASS_TUNINGS.some((preset) => sameTuning(preset.strings, tuning));
+}
+
+/**
+ * Infer guitar vs bass from a tuning when a shared link omitted the instrument.
+ * 4- and 5-string sets, and named bass presets, read as bass.
+ */
+export function inferInstrument(tuning: string[], explicit?: Instrument | null): Instrument {
+  if (explicit === 'bass' || explicit === 'guitar') return explicit;
+  if (isBassTuning(tuning)) return 'bass';
+  if (tuning.length === 4 || tuning.length === 5) return 'bass';
+  return 'guitar';
+}
+
+/** Keep the current instrument unless the new tuning clearly belongs to the other one. */
+export function instrumentAfterTuning(tuning: string[], current: Instrument): Instrument {
+  if (isBassTuning(tuning) || tuning.length === 4 || tuning.length === 5) return 'bass';
+  if (findTuningPreset(tuning, 'guitar') || tuning.length === 7 || tuning.length === 8) return 'guitar';
+  return current;
+}
+
+/** The usual "standard" preset for this instrument and string count. */
+export function standardTuningForCount(count: number, instrument: Instrument = 'guitar'): Tuning | undefined {
+  if (instrument === 'bass') {
+    const id = count === 4 ? 'bass-standard' : count === 5 ? 'bass-standard-5' : count === 6 ? 'bass-standard-6' : '';
+    return BASS_TUNINGS.find((t) => t.id === id);
+  }
   const id = count === 6 ? 'standard' : count === 7 ? 'standard-7' : count === 8 ? 'standard-8' : '';
   return TUNINGS.find((t) => t.id === id);
 }
@@ -96,8 +169,22 @@ export function sameTuning(a: string[], b: string[]): boolean {
 }
 
 /** Named preset with the same pitches and octaves, if there is one. */
-export function findTuningPreset(tuning: string[]): Tuning | undefined {
-  return TUNINGS.find((t) => sameTuning(t.strings, tuning));
+export function findTuningPreset(tuning: string[], instrument?: Instrument): Tuning | undefined {
+  const pool = instrument ? tuningsFor(instrument) : ALL_TUNINGS;
+  return pool.find((t) => sameTuning(t.strings, tuning));
+}
+
+/** Compact pitch-class list for the top-bar summary, e.g. `E A D G`. */
+export function tuningPitchSummary(tuning: string[], flats = tuningUsesFlats(tuning)): string {
+  return tuning.map((note) => spellPitchClass(note, flats)).join(' ');
+}
+
+/** Live top-bar label: `Bass · 4-string · Standard (E A D G)`. */
+export function instrumentSummary(instrument: Instrument, tuning: string[]): string {
+  const preset = findTuningPreset(tuning, instrument);
+  const name = preset?.name ?? 'Custom';
+  const kind = instrument === 'bass' ? 'Bass' : 'Guitar';
+  return `${kind} · ${tuning.length}-string · ${name} (${tuningPitchSummary(tuning)})`;
 }
 
 /** Frets that conventionally carry a position marker dot (single, then double at 12/24). */

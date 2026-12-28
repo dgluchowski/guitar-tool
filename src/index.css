@@ -1332,6 +1332,30 @@ input[type="range"] {
   color: var(--ink-tertiary);
 }
 
+.instrument-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.85rem;
+}
+
+.instrument-summary-label {
+  font-size: 0.98rem;
+}
+
+.instrument-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.18rem 0.7rem;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
 .options-panel[open] > .options-summary::before {
   content: '▾ ';
 }

@@ -13,4 +13,12 @@ describe('Translator', () => {
     expect(html).toContain('translator-dropzone');
     expect(html).toContain('Paste ASCII tab');
   });
+
+  it('offers the bass groove example in bass mode', () => {
+    const html = renderToStaticMarkup(
+      <Translator tuning={['E1', 'A1', 'D2', 'G2']} numFrets={15} instrument="bass" />,
+    );
+    expect(html).toContain('Bass groove');
+    expect(html).not.toContain('Sor Op. 60 No. 1');
+  });
 });

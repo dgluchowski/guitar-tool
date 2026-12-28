@@ -2,10 +2,22 @@
 // its own chunk and never weighs down the initial page load.
 import type * as ToneNS from 'tone';
 import { clampTempo } from './tempo';
+import type { Instrument } from './notes';
 
 let Tone: typeof ToneNS | null = null;
 let synth: ToneNS.PolySynth | null = null;
+let bassSynth: ToneNS.PolySynth | null = null;
 let click: ToneNS.Synth | null = null;
+let playbackInstrument: Instrument = 'guitar';
+
+/** Guitar vs bass playback. Bass uses a warmer partial set so B0/E1 stay audible. */
+export function setPlaybackInstrument(instrument: Instrument): void {
+  playbackInstrument = instrument;
+}
+
+function activeSynth(): ToneNS.PolySynth {
+  return playbackInstrument === 'bass' ? bassSynth! : synth!;
+}
 
 /**
  * A short woodblock. The accent is the higher pitch so a phone speaker can
@@ -41,6 +53,15 @@ export async function ensureAudio(): Promise<void> {
       oscillator: { type: 'custom', partials: [1, 0.55, 0.3, 0.16, 0.08, 0.04] },
       envelope: { attack: 0.004, decay: 0.45, sustain: 0.12, release: 1.15 },
       volume: -10,
+    }).toDestination();
+  }
+  if (!bassSynth) {
+    // Stronger 2nd and 3rd harmonics so B0 (30.87 Hz) and E1 (41.2 Hz) stay
+    // audible on laptop speakers. Volume stays conservative to avoid clipping.
+    bassSynth = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: 'custom', partials: [1, 0.78, 0.5, 0.22, 0.1, 0.04] },
+      envelope: { attack: 0.008, decay: 0.72, sustain: 0.2, release: 1.35 },
+      volume: -8,
     }).toDestination();
   }
   if (!click) {
@@ -93,6 +114,7 @@ export function stopAll(): void {
   timers.forEach(clearTimeout);
   timers = [];
   synth?.releaseAll();
+  bassSynth?.releaseAll();
 }
 
 /** Rough MIDI number so a strum can be ordered low to high without pulling in tonal. */
@@ -113,7 +135,7 @@ function strumNotes(notes: string[], duration: string | number, epoch: number): 
   ordered.forEach((note, i) => {
     later(i * STRUM_MS, () => {
       if (epoch !== playbackEpoch) return;
-      synth!.triggerAttackRelease(note, duration, Tone!.now() + 0.01);
+      activeSynth().triggerAttackRelease(note, duration, Tone!.now() + 0.01);
     });
   });
 }
@@ -140,7 +162,7 @@ export async function playSequence(notes: string[], noteSeconds = 0.32): Promise
   notes.forEach((n, i) => {
     later(i * ms, () => {
       if (epoch !== playbackEpoch) return;
-      synth!.triggerAttackRelease(n, noteSeconds * 0.9, Tone!.now() + 0.01);
+      activeSynth().triggerAttackRelease(n, noteSeconds * 0.9, Tone!.now() + 0.01);
     });
   });
 }
@@ -268,7 +290,7 @@ export async function playTimedChords(
       const bpm = readBpm();
       const seconds = Math.max(0.05, event.quarters * (60 / bpm));
       if (event.notes.length === 1) {
-        synth!.triggerAttackRelease(event.notes[0], seconds * 0.92, Tone!.now() + 0.01);
+        activeSynth().triggerAttackRelease(event.notes[0], seconds * 0.92, Tone!.now() + 0.01);
       } else if (event.notes.length > 1) {
         strumNotes(event.notes, seconds * 0.92, epoch);
       }
