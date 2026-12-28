@@ -253,7 +253,22 @@ select {
 .header-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
+}
+
+a.btn {
+  text-decoration: none;
+}
+
+.github-link {
+  flex: none;
+}
+
+.github-link-icon {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
 }
 
 .link-fallback {
@@ -1470,6 +1485,19 @@ input[type="range"] {
   margin-top: var(--space-7);
 }
 
+.app-footer .footer-link {
+  display: inline-block;
+  padding: 0.2rem 0.05rem;
+  color: var(--ink-secondary);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.app-footer .footer-link:hover {
+  color: var(--accent-text);
+}
+
 .grow {
   flex: 1;
   min-width: 12rem;
@@ -1531,7 +1559,7 @@ input[type="range"] {
     width: 100%;
   }
 
-  .header-actions .btn {
+  .header-actions .btn:not(.github-link) {
     flex: 1;
   }
 
