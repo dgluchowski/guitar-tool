@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reduceManualLink, UPDATE_READY_TEXT } from './shell';
+import { GITHUB_REPO_URL, reduceManualLink, UPDATE_READY_TEXT } from './shell';
 
 describe('reduceManualLink', () => {
   it('shows a fallback URL, then clears it on close or when app state changes', () => {
@@ -8,6 +8,12 @@ describe('reduceManualLink', () => {
     expect(reduceManualLink(href, { type: 'close' })).toBeNull();
     expect(reduceManualLink(href, { type: 'state-changed' })).toBeNull();
     expect(reduceManualLink(null, { type: 'state-changed' })).toBeNull();
+  });
+});
+
+describe('GitHub repository URL', () => {
+  it('points at the public guitar-tool repository', () => {
+    expect(GITHUB_REPO_URL).toBe('https://github.com/dgluchowski/guitar-tool');
   });
 });
 

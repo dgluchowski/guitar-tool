@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useReducer, useRef, useState } from 'react';
-import { ManualLinkField, UpdateBanner } from './components/ShellChrome';
+import { GitHubLink, ManualLinkField, UpdateBanner } from './components/ShellChrome';
 import TuningSelector from './components/TuningSelector';
 import { ViewErrorBoundary } from './components/ViewErrorBoundary';
 import { canonicalRoot, splitChordSymbol } from './utils/catalog';
@@ -134,6 +134,7 @@ export default function App() {
             </div>
           </div>
           <div className="header-actions">
+            <GitHubLink />
             <button
               type="button"
               onClick={toggleTheme}
@@ -296,7 +297,8 @@ export default function App() {
         </main>
 
         <footer className="app-footer">
-          Open-source guitar learning tool · audio is generated locally · share this page's URL to share your view.
+          <GitHubLink variant="footer" /> guitar learning tool · audio is generated locally · share this page's URL to
+          share your view.
         </footer>
       </div>
     </div>
