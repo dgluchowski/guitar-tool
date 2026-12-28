@@ -13,7 +13,7 @@ const MAX_TUNING_STRINGS = 12;
 const MAX_PROGRESSION_CHORDS = 32;
 const PRACTICE_TOOLS = ['tuner', 'trainer', 'ear', 'metronome'] as const;
 
-export type View = 'explore' | 'dictionary' | 'progressions' | 'genres' | 'practice';
+export type View = 'explore' | 'dictionary' | 'progressions' | 'genres' | 'practice' | 'translator';
 export type SelectionMode = 'chord' | 'scale' | 'identify';
 export type PracticeTool = (typeof PRACTICE_TOOLS)[number];
 
@@ -107,7 +107,14 @@ export function decodeState(hash: string): Partial<AppState> {
   const p = new URLSearchParams(q);
   const out: Partial<AppState> = {};
   const v = p.get('v');
-  if (v === 'explore' || v === 'dictionary' || v === 'progressions' || v === 'genres' || v === 'practice')
+  if (
+    v === 'explore' ||
+    v === 'dictionary' ||
+    v === 'progressions' ||
+    v === 'genres' ||
+    v === 'practice' ||
+    v === 'translator'
+  )
     out.view = v;
   const t = p.get('t');
   if (t) {

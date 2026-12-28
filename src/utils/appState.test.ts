@@ -22,6 +22,11 @@ describe('decodeState', () => {
     expect(decodeState('#r=H').root).toBeUndefined();
   });
 
+  it('opens the translator view from a hash', () => {
+    expect(decodeState('#v=translator').view).toBe('translator');
+    expect(encodeState({ ...DEFAULT_STATE, view: 'translator' })).toContain('v=translator');
+  });
+
   it('reads the fret count and the identify mode', () => {
     const state = decodeState('#m=identify&nf=22');
     expect(state.mode).toBe('identify');

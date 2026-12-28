@@ -226,3 +226,61 @@ export async function playProgression(
 
   scheduleBeat(0, 0, performance.now());
 }
+
+export interface TimedChord {
+  /** Notes with octave for this attack. Empty means a rest. */
+  notes: string[];
+  /** Duration in quarter notes. */
+  quarters: number;
+}
+
+export interface PlayTimedChordsOptions {
+  bpm?: number;
+  getBpm?: () => number;
+  onEvent?: (index: number) => void;
+}
+
+/**
+ * Play a sequence of chords or single notes with independent durations.
+ * stopAll() cancels anything that has not sounded yet.
+ */
+export async function playTimedChords(
+  events: TimedChord[],
+  options: PlayTimedChordsOptions = {},
+): Promise<void> {
+  if (!events.length) return;
+  stopAll();
+  const epoch = playbackEpoch;
+  await ensureAudio();
+  if (epoch !== playbackEpoch) return;
+
+  const readBpm = () => clampTempo(options.getBpm?.() ?? options.bpm ?? 90);
+  const alive = () => epoch === playbackEpoch;
+
+  const schedule = (index: number, when: number) => {
+    later(when - performance.now(), () => {
+      if (!alive()) return;
+      const event = events[index];
+      if (!event) {
+        options.onEvent?.(-1);
+        return;
+      }
+      const bpm = readBpm();
+      const seconds = Math.max(0.05, event.quarters * (60 / bpm));
+      if (event.notes.length === 1) {
+        synth!.triggerAttackRelease(event.notes[0], seconds * 0.92, Tone!.now() + 0.01);
+      } else if (event.notes.length > 1) {
+        strumNotes(event.notes, seconds * 0.92, epoch);
+      }
+      options.onEvent?.(index);
+      if (index + 1 < events.length) schedule(index + 1, when + seconds * 1000);
+      else {
+        later(seconds * 1000, () => {
+          if (alive()) options.onEvent?.(-1);
+        });
+      }
+    });
+  };
+
+  schedule(0, performance.now());
+}
