@@ -170,6 +170,8 @@ export async function playSequence(notes: string[], noteSeconds = 0.32): Promise
 export interface ProgressionStep {
   /** Notes with octave for this chord. */
   notes: string[];
+  /** When set, each beat plays this single note instead of strumming `notes`. */
+  beats?: string[];
 }
 
 export interface PlayProgressionOptions {
@@ -215,7 +217,13 @@ export async function playProgression(
       const bpm = readBpm();
       const beatMs = 60000 / bpm;
       const step = steps[chordIndex];
-      if (beat === 0 && step) {
+      if (step?.beats?.length) {
+        const note = step.beats[beat] ?? step.beats[step.beats.length - 1];
+        if (note) {
+          activeSynth().triggerAttackRelease(note, beatsPerChord * (60 / bpm) * 0.9, Tone!.now() + 0.01);
+        }
+        if (beat === 0) onStep?.(chordIndex);
+      } else if (beat === 0 && step) {
         if (step.notes.length) {
           strumNotes(step.notes, beatsPerChord * (60 / bpm) * 0.95, epoch);
         }

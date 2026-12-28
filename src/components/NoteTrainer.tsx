@@ -237,7 +237,14 @@ export function NoteTrainer({ tuning, instrument = 'guitar', leftHanded, numFret
               />
               Tap the fretboard
             </label>
-            <label className="check" title="New to guitar? Show where the target note is on the fretboard.">
+            <label
+              className="check"
+              title={
+                instrument === 'bass'
+                  ? 'New to bass? Show where the target note is on the fretboard.'
+                  : 'New to guitar? Show where the target note is on the fretboard.'
+              }
+            >
               <input type="checkbox" checked={showHint} onChange={(e) => setShowHint(e.target.checked)} />
               Show fretboard hint
             </label>

@@ -173,7 +173,7 @@ export default function App() {
             </span>
           </summary>
           <div className="stack-sm options-body">
-            <div className="toolbar">
+            <div className="toolbar instrument-display">
               <label className="field-inline">
                 Frets
                 <select
@@ -271,7 +271,7 @@ export default function App() {
             onGenreChange={(genreId) => update({ genreId })}
             onLessonChange={(lessonId) => update({ lessonId })}
             onUseTuning={(strings) =>
-              update({ tuning: strings, custom: false, instrument: inferInstrument(strings, 'guitar') })
+              update({ tuning: strings, custom: false, instrument: inferInstrument(strings, state.instrument) })
             }
             onOpenChord={(symbol) => {
               const { root, quality } = splitChordSymbol(symbol);

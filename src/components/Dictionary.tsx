@@ -3,7 +3,7 @@ import ChordView from './ChordView';
 import { ROOTS, CHORD_QUALITIES, rootOptionLabel, splitChordSymbol } from '../utils/catalog';
 import { diatonicChords, type KeyMode } from '../utils/keys';
 import { notesForDictionaryPlayback, showDictionaryStop } from '../utils/dictionaryPlayback';
-import { playChord, stopAll } from '../utils/audio';
+import { playChord, playSequence, stopAll } from '../utils/audio';
 import { Note } from 'tonal';
 import { prefersFlatKey, spellKeyRoot, spellPitchClass, type Instrument } from '../utils/notes';
 
@@ -59,7 +59,8 @@ export function Dictionary({
     // "One at a time" cuts the previous chord; otherwise chords layer so you can
     // hear how they sound together.
     if (oneAtATime) stopAll();
-    void playChord(notes);
+    if (instrument === 'bass') void playSequence(notes, 0.28);
+    else void playChord(notes);
   };
 
   return (

@@ -1,5 +1,5 @@
 import { Chord, Scale, Note, Interval } from 'tonal';
-import { inferInstrument, pitchClassAtFret, type Instrument } from './notes';
+import { chromaAtFret, inferInstrument, midiOf, noteAtFret, pitchClassAtFret, type Instrument } from './notes';
 
 /** A pitch class tagged with its interval/degree relative to the chord or scale root. */
 export interface PitchInfo {
@@ -299,6 +299,60 @@ export function stringGroupRange(stringCount: number, group: StringGroup): [numb
   return [start, start + width - 1];
 }
 
+/** MIDI of E2. Notes below this sit in the muddy bass register when stacked close together. */
+const BASS_MUD_MIDI = 40;
+
+/**
+ * Rank bass grips as playable 2–3 note shells. Close 4- and 5-string stacks in
+ * the low register score poorly; root–5th, root–3rd–5th, root–3rd–7th, and
+ * root–5th–octave shapes in a clear register score well.
+ */
+function bassVoicingAdjust(input: {
+  soundingIdx: number[];
+  frets: (number | null)[];
+  tuning: string[];
+  presentChromas: Set<number>;
+  rootChroma: number;
+  fifth: number | null;
+  third: number | null;
+  seventh: number | null;
+  rootFifth: boolean;
+  shell: boolean;
+}): number {
+  const { soundingIdx, frets, tuning, presentChromas, rootChroma, fifth, third, seventh, rootFifth, shell } = input;
+  const sounding = soundingIdx.length;
+  const midis = soundingIdx
+    .map((i) => midiOf(noteAtFret(tuning[i], frets[i]!)))
+    .filter((midi): midi is number => midi != null)
+    .sort((a, b) => a - b);
+  let adjust = 0;
+  if (sounding >= 4) adjust += 8 + (sounding - 4) * 3.5;
+  if (sounding === 2 || sounding === 3) adjust -= 2.2;
+  if (rootFifth && sounding === 2) adjust -= 2.4;
+  if (shell) adjust -= 2.6;
+  const rootThirdFifth =
+    presentChromas.has(rootChroma) && third != null && fifth != null && presentChromas.has(third) && presentChromas.has(fifth);
+  if (rootThirdFifth && sounding === 3) adjust -= 2.2;
+  const rootCount = soundingIdx.filter(
+    (i) => chromaAtFret(tuning[i], frets[i]!) === rootChroma,
+  ).length;
+  if (rootFifth && rootCount >= 2 && sounding === 3) adjust -= 2.0;
+  if (seventh != null && presentChromas.has(seventh) && sounding <= 3) adjust -= 0.6;
+
+  const lowest = midis[0] ?? 60;
+  const average = midis.length ? midis.reduce((sum, midi) => sum + midi, 0) / midis.length : 60;
+  if (average >= 43) adjust -= 1.4;
+  if (lowest >= BASS_MUD_MIDI) adjust -= 0.8;
+
+  for (let i = 1; i < midis.length; i++) {
+    const gap = midis[i] - midis[i - 1];
+    if (gap > 0 && gap <= 4 && midis[i - 1] < 43) adjust += sounding >= 3 ? 3.2 : 1.1;
+    if (gap >= 7) adjust -= 0.35;
+  }
+  if (lowest < BASS_MUD_MIDI && sounding >= 4) adjust += 6;
+  return adjust;
+}
+
 function labelForBaseFret(baseFret: number, maxFrets: number): string {
   const zones = neckZones(Math.max(maxFrets, baseFret)).filter(
     (z) => baseFret >= z.range[0] && baseFret <= z.range[1],
@@ -480,7 +534,7 @@ function shapeFromFrets(
   }
 
   const presentChromas = new Set(
-    soundingIdx.map((i) => Note.chroma(pitchClassAtFret(tuning[i], frets[i]!))!),
+    soundingIdx.map((i) => chromaAtFret(tuning[i], frets[i]!)!),
   );
   if ([...presentChromas].some((c) => !tones.chromaSet.has(c))) return null;
 
@@ -531,7 +585,7 @@ function shapeFromFrets(
   for (let i = firstS; i <= lastS; i++) if (frets[i] === null) innerMutes++;
 
   const mutedCount = frets.filter((f) => f === null).length;
-  const bassChroma = Note.chroma(pitchClassAtFret(tuning[firstS], frets[firstS]!))!;
+  const bassChroma = chromaAtFret(tuning[firstS], frets[firstS]!)!;
   const bassIsRoot = bassChroma === tones.rootChroma;
   const missing = tones.chordChromas.filter((c) => !presentChromas.has(c));
   const positionPenalty =
@@ -543,17 +597,30 @@ function shapeFromFrets(
   const hasRoot = presentChromas.has(tones.rootChroma);
   const rootFifth = hasRoot && fifth != null && presentChromas.has(fifth);
   const shell = hasRoot && third != null && seventh != null && presentChromas.has(third) && presentChromas.has(seventh);
-  const bassBonus = bass ? (shell ? -2.4 : 0) + (rootFifth ? -1.6 : 0) + (soundingIdx.length === 2 && rootFifth ? -1.2 : 0) : 0;
+  const bassAdjust = bass
+    ? bassVoicingAdjust({
+        soundingIdx,
+        frets,
+        tuning,
+        presentChromas,
+        rootChroma: tones.rootChroma,
+        fifth,
+        third,
+        seventh,
+        rootFifth,
+        shell,
+      })
+    : 0;
 
   const score =
     positionPenalty +
     span * 1.2 +
     fingers * 1.0 +
     innerMutes * 3 +
-    (bassIsRoot ? 0 : 2.5) +
+    (bassIsRoot ? 0 : bass ? 5.2 : 2.5) +
     missing.length * (bass ? 1.4 : 3) +
-    mutedCount * 1.5 +
-    bassBonus;
+    mutedCount * (bass ? 0.4 : 1.5) +
+    bassAdjust;
 
   const positions: FretPosition[] = soundingIdx.map((i) => {
     const pc = pitchClassAtFret(tuning[i], frets[i]!);
@@ -592,7 +659,7 @@ function searchPlayable(tuning: string[], tones: ChordToneInfo, ctx: SearchConte
     const arr: (number | null)[] = [];
     for (let f = 0; f <= maxFrets; f++) {
       if (!fretAllowed(f, ctx)) continue;
-      const c = Note.chroma(pitchClassAtFret(open, f));
+      const c = chromaAtFret(open, f);
       if (c != null && tones.chromaSet.has(c)) arr.push(f);
     }
     if (allowMutedStrings) arr.push(null);
@@ -604,15 +671,18 @@ function searchPlayable(tuning: string[], tones: ChordToneInfo, ctx: SearchConte
   const cur: (number | null)[] = new Array(n).fill(null);
 
   const evaluate = () => {
-    const shape = shapeFromFrets(cur.slice(), tuning, tones, ctx);
+    const shape = shapeFromFrets(cur, tuning, tones, ctx);
     if (!shape) return;
-    const key = shape.frets.map((f) => (f === null ? 'x' : f)).join('-');
+    const frets = cur.slice();
+    const key = frets.map((f) => (f === null ? 'x' : f)).join('-');
     if (seen.has(key)) return;
     seen.add(key);
-    shapes.push(shape);
+    shapes.push({ ...shape, frets });
   };
 
-  const recurse = (i: number, minF: number, maxF: number) => {
+  const minSounding = n === 2 || ctx.instrument === 'bass' ? 2 : 3;
+  const recurse = (i: number, minF: number, maxF: number, sounding: number) => {
+    if (sounding + (n - i) < minSounding) return;
     if (i === n) {
       evaluate();
       return;
@@ -626,12 +696,12 @@ function searchPlayable(tuning: string[], tones: ChordToneInfo, ctx: SearchConte
         if (nMax - nMin >= maxFretSpan) continue;
       }
       cur[i] = c;
-      recurse(i + 1, nMin, nMax);
+      recurse(i + 1, nMin, nMax, sounding + (c !== null ? 1 : 0));
       cur[i] = null;
     }
   };
 
-  recurse(0, Infinity, -Infinity);
+  recurse(0, Infinity, -Infinity, 0);
   shapes.sort((a, b) => a.score - b.score);
   return shapes.slice(0, limit);
 }
@@ -691,11 +761,11 @@ function expandWindow(
     if (!fillExtras) return [null];
     const opts: (number | null)[] = [null];
     if (allowOpen) {
-      const openChroma = Note.chroma(pitchClassAtFret(tuning[i], 0));
+      const openChroma = chromaAtFret(tuning[i], 0);
       if (openChroma != null && tones.chromaSet.has(openChroma)) opts.push(0);
     }
     if (baseFret > 0) {
-      const barreChroma = Note.chroma(pitchClassAtFret(tuning[i], baseFret));
+      const barreChroma = chromaAtFret(tuning[i], baseFret);
       if (barreChroma != null && tones.chromaSet.has(barreChroma)) opts.push(baseFret);
     }
     return opts;

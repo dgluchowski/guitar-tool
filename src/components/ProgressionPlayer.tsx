@@ -3,6 +3,7 @@ import { resolveProgression, type KeyMode } from '../utils/keys';
 import { notesForChord, selectProgressionVoicings, voicePitchClasses, type ChordShape } from '../utils/engine';
 import { noteAtFret, type Instrument } from '../utils/notes';
 import { playProgression, stopAll } from '../utils/audio';
+import { bassFeelBeats, defaultFeelFor } from '../utils/bassPlayback';
 import { playerPlaybackKey } from '../utils/playbackKey';
 import TempoControl from './TempoControl';
 
@@ -69,17 +70,21 @@ export function ProgressionPlayer({
   };
 
   const play = async () => {
+    const feel = defaultFeelFor(instrument ?? 'guitar');
     const steps = chords.map((c, i) => {
       const shape = shapes?.[i];
+      let notes: string[];
       if (shape && tuning) {
-        const notes = shape.positions
+        notes = shape.positions
           .slice()
           .sort((a, b) => a.string - b.string)
           .map((p) => noteAtFret(tuning[p.string], p.fret));
-        return { notes };
+      } else {
+        const set = notesForChord(c);
+        notes = set.pitches.length ? voicePitchClasses(set.pitches.map((p) => p.pc), instrument === 'bass' ? 1 : 3) : [];
       }
-      const set = notesForChord(c);
-      return { notes: set.pitches.length ? voicePitchClasses(set.pitches.map((p) => p.pc)) : [] };
+      const beats = instrument === 'bass' ? bassFeelBeats(notes, c, feel, beatsPerChord) : [];
+      return beats.length ? { notes, beats } : { notes };
     });
     setIsPlaying(true);
     await playProgression(steps, {

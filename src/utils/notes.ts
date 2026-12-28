@@ -195,15 +195,39 @@ export const DOUBLE_DOT_FRETS = new Set([12, 24]);
  * Note (with octave) at a given fret on an open string.
  * fret 0 = the open string itself. Returns a sharp-spelled name (e.g. "C#4").
  */
+const NOTE_AT_FRET = new Map<string, string>();
+const PITCH_CLASS_AT_FRET = new Map<string, string>();
+
 export function noteAtFret(openNote: string, fret: number): string {
+  const key = `${openNote}|${fret}`;
+  const cached = NOTE_AT_FRET.get(key);
+  if (cached != null) return cached;
   const midi = Note.midi(openNote);
-  if (midi == null) return '';
-  return Note.fromMidi(midi + fret);
+  const note = midi == null ? '' : Note.fromMidi(midi + fret);
+  NOTE_AT_FRET.set(key, note);
+  return note;
 }
 
 /** Pitch class (no octave) at a given fret, e.g. "C#". */
 export function pitchClassAtFret(openNote: string, fret: number): string {
-  return Note.pitchClass(noteAtFret(openNote, fret));
+  const key = `${openNote}|${fret}`;
+  const cached = PITCH_CLASS_AT_FRET.get(key);
+  if (cached != null) return cached;
+  const pc = Note.pitchClass(noteAtFret(openNote, fret));
+  PITCH_CLASS_AT_FRET.set(key, pc);
+  return pc;
+}
+
+const CHROMA_AT_FRET = new Map<string, number | null>();
+
+/** Chroma at a fret, cached for chord search. */
+export function chromaAtFret(openNote: string, fret: number): number | null {
+  const key = `${openNote}|${fret}`;
+  if (CHROMA_AT_FRET.has(key)) return CHROMA_AT_FRET.get(key) ?? null;
+  const chroma = Note.chroma(pitchClassAtFret(openNote, fret));
+  const value = chroma == null ? null : chroma;
+  CHROMA_AT_FRET.set(key, value);
+  return value;
 }
 
 /** True if `note` (any spelling, with or without octave) shares the pitch class of `pc`. */

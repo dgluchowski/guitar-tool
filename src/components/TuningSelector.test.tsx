@@ -39,6 +39,32 @@ describe('custom string numbers', () => {
     expect(html).toContain('+ High string');
     expect(html).not.toContain('− Low string');
     expect(html).not.toContain('− High string');
+    expect(html).not.toContain('Import / Export');
+    expect(html).not.toContain('Hide import/export');
+  });
+});
+
+describe('instrument controls', () => {
+  it('shows instrument, string count, and tuning without an import/export button', () => {
+    const html = renderToStaticMarkup(
+      <TuningSelector
+        instrument="bass"
+        onInstrumentChange={() => {}}
+        tuning={['B0', 'E1', 'A1', 'D2', 'G2']}
+        custom={false}
+        onChange={() => {}}
+        onCustomChange={() => {}}
+      />,
+    );
+    expect(html).toContain('aria-label="Instrument"');
+    expect(html).toContain('aria-label="String count"');
+    expect(html).toContain('>Bass<');
+    expect(html).toContain('>5<');
+    expect(html).toContain('Standard');
+    expect(html).not.toContain('Import / Export');
+    expect(html).not.toContain('Hide import/export');
+    expect(html).not.toContain('Tuning text to import');
+    expect(html).not.toContain('Current tuning as text');
   });
 });
 

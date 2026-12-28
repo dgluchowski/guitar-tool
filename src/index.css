@@ -325,6 +325,23 @@ a.btn {
   gap: var(--space-3);
 }
 
+.instrument-controls,
+.instrument-display {
+  flex-wrap: nowrap;
+}
+
+.instrument-controls .seg {
+  flex-wrap: nowrap;
+}
+
+.instrument-controls .field:last-child {
+  min-width: 0;
+}
+
+.instrument-controls .field:last-child .control {
+  max-width: 100%;
+}
+
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1553,6 +1570,11 @@ input[type="range"] {
 
   .brand h1 {
     font-size: 1.35rem;
+  }
+
+  .instrument-controls,
+  .instrument-display {
+    flex-wrap: wrap;
   }
 
   .control-row {

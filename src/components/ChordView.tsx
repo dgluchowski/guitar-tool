@@ -12,7 +12,8 @@ import {
 import { chordMarkerState, type ChordMarkerMode } from '../utils/catalog';
 import { noteAtFret, prefersFlatKey, spellChordSymbol, spellPitchClass, tuningUsesFlats, type Instrument } from '../utils/notes';
 import { colorForDegree } from '../utils/colors';
-import { playChord, stopAll } from '../utils/audio';
+import { playChord, playSequence, stopAll } from '../utils/audio';
+import { bassArpeggioNotes } from '../utils/bassPlayback';
 
 interface Props {
   chordSymbol: string;
@@ -192,11 +193,15 @@ export function ChordView({
     // Cut any current playback so rapid presses don't stack.
     stopAll();
     if (!boardShape) {
-      playChord(voicePitchClasses(noteSet.pitches.map((p) => p.pc)));
+      const stacked = voicePitchClasses(noteSet.pitches.map((p) => p.pc), instrument === 'bass' ? 1 : 3);
+      if (instrument === 'bass') void playSequence(bassArpeggioNotes(stacked), 0.28);
+      else playChord(stacked);
       return;
     }
     // Play the actual fretted notes (with their real octaves) of the shape on the board.
-    playChord(frettedNotes(boardShape, tuning));
+    const notes = frettedNotes(boardShape, tuning);
+    if (instrument === 'bass') void playSequence(bassArpeggioNotes(notes), 0.28);
+    else playChord(notes);
   };
 
   if (!noteSet.pitches.length) {
