@@ -1,0 +1,466 @@
+{
+  "format": "ogg-vorbis",
+  "range": {
+    "low": 40,
+    "high": 88
+  },
+  "nylon": {
+    "instrument": "Spanish classical nylon guitar",
+    "zones": [
+      {
+        "midi": 40,
+        "file": "nylon/040.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "E2.flac"
+      },
+      {
+        "midi": 43,
+        "file": "nylon/043.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "G2.flac"
+      },
+      {
+        "midi": 45,
+        "file": "nylon/045.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "A2.flac"
+      },
+      {
+        "midi": 48,
+        "file": "nylon/048.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "C3.flac"
+      },
+      {
+        "midi": 50,
+        "file": "nylon/050.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "D3.flac"
+      },
+      {
+        "midi": 52,
+        "file": "nylon/052.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "E3.flac"
+      },
+      {
+        "midi": 55,
+        "file": "nylon/055.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "G3.flac"
+      },
+      {
+        "midi": 58,
+        "file": "nylon/058.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "A#3.flac"
+      },
+      {
+        "midi": 61,
+        "file": "nylon/061.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "C#4.flac"
+      },
+      {
+        "midi": 64,
+        "file": "nylon/064.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "E4.flac"
+      },
+      {
+        "midi": 67,
+        "file": "nylon/067.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "G4.flac"
+      },
+      {
+        "midi": 69,
+        "file": "nylon/069.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "A4.flac"
+      },
+      {
+        "midi": 72,
+        "file": "nylon/072.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "C5.flac"
+      },
+      {
+        "midi": 75,
+        "file": "nylon/075.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "D#5.flac"
+      },
+      {
+        "midi": 78,
+        "file": "nylon/078.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "F#5.flac"
+      },
+      {
+        "midi": 81,
+        "file": "nylon/081.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "A5.flac"
+      },
+      {
+        "midi": 83,
+        "file": "nylon/083.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "B5.flac"
+      },
+      {
+        "midi": 84,
+        "file": "nylon/084.ogg",
+        "velocity": "mf",
+        "rr": 1,
+        "source": "C6.flac"
+      }
+    ]
+  },
+  "electric": {
+    "instrument": "Clean electric guitar, bridge pickup",
+    "zones": [
+      {
+        "midi": 40,
+        "file": "electric/040_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "040_hard_rr1.ogg"
+      },
+      {
+        "midi": 40,
+        "file": "electric/040_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "040_hard_rr2.ogg"
+      },
+      {
+        "midi": 40,
+        "file": "electric/040_soft_rr1.ogg",
+        "velocity": "soft",
+        "rr": 1,
+        "source": "040_soft_rr1.ogg"
+      },
+      {
+        "midi": 40,
+        "file": "electric/040_soft_rr2.ogg",
+        "velocity": "soft",
+        "rr": 2,
+        "source": "040_soft_rr2.ogg"
+      },
+      {
+        "midi": 45,
+        "file": "electric/045_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "045_hard_rr1.ogg"
+      },
+      {
+        "midi": 45,
+        "file": "electric/045_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "045_hard_rr2.ogg"
+      },
+      {
+        "midi": 45,
+        "file": "electric/045_soft_rr1.ogg",
+        "velocity": "soft",
+        "rr": 1,
+        "source": "045_soft_rr1.ogg"
+      },
+      {
+        "midi": 45,
+        "file": "electric/045_soft_rr2.ogg",
+        "velocity": "soft",
+        "rr": 2,
+        "source": "045_soft_rr2.ogg"
+      },
+      {
+        "midi": 48,
+        "file": "electric/048_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "048_hard_rr1.ogg"
+      },
+      {
+        "midi": 48,
+        "file": "electric/048_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "048_hard_rr2.ogg"
+      },
+      {
+        "midi": 48,
+        "file": "electric/048_soft_rr1.ogg",
+        "velocity": "soft",
+        "rr": 1,
+        "source": "048_soft_rr1.ogg"
+      },
+      {
+        "midi": 48,
+        "file": "electric/048_soft_rr2.ogg",
+        "velocity": "soft",
+        "rr": 2,
+        "source": "048_soft_rr2.ogg"
+      },
+      {
+        "midi": 52,
+        "file": "electric/052_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "052_hard_rr1.ogg"
+      },
+      {
+        "midi": 52,
+        "file": "electric/052_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "052_hard_rr2.ogg"
+      },
+      {
+        "midi": 52,
+        "file": "electric/052_soft_rr1.ogg",
+        "velocity": "soft",
+        "rr": 1,
+        "source": "052_soft_rr1.ogg"
+      },
+      {
+        "midi": 52,
+        "file": "electric/052_soft_rr2.ogg",
+        "velocity": "soft",
+        "rr": 2,
+        "source": "052_soft_rr2.ogg"
+      },
+      {
+        "midi": 55,
+        "file": "electric/055_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "055_hard_rr1.ogg"
+      },
+      {
+        "midi": 55,
+        "file": "electric/055_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "055_hard_rr2.ogg"
+      },
+      {
+        "midi": 55,
+        "file": "electric/055_soft_rr1.ogg",
+        "velocity": "soft",
+        "rr": 1,
+        "source": "055_soft_rr1.ogg"
+      },
+      {
+        "midi": 55,
+        "file": "electric/055_soft_rr2.ogg",
+        "velocity": "soft",
+        "rr": 2,
+        "source": "055_soft_rr2.ogg"
+      },
+      {
+        "midi": 59,
+        "file": "electric/059_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "059_hard_rr1.ogg"
+      },
+      {
+        "midi": 59,
+        "file": "electric/059_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "059_hard_rr2.ogg"
+      },
+      {
+        "midi": 59,
+        "file": "electric/059_soft_rr1.ogg",
+        "velocity": "soft",
+        "rr": 1,
+        "source": "059_soft_rr1.ogg"
+      },
+      {
+        "midi": 59,
+        "file": "electric/059_soft_rr2.ogg",
+        "velocity": "soft",
+        "rr": 2,
+        "source": "059_soft_rr2.ogg"
+      },
+      {
+        "midi": 64,
+        "file": "electric/064_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "064_hard_rr1.ogg"
+      },
+      {
+        "midi": 64,
+        "file": "electric/064_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "064_hard_rr2.ogg"
+      },
+      {
+        "midi": 64,
+        "file": "electric/064_soft_rr1.ogg",
+        "velocity": "soft",
+        "rr": 1,
+        "source": "064_soft_rr1.ogg"
+      },
+      {
+        "midi": 64,
+        "file": "electric/064_soft_rr2.ogg",
+        "velocity": "soft",
+        "rr": 2,
+        "source": "064_soft_rr2.ogg"
+      },
+      {
+        "midi": 67,
+        "file": "electric/067_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "067_hard_rr1.ogg"
+      },
+      {
+        "midi": 67,
+        "file": "electric/067_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "067_hard_rr2.ogg"
+      },
+      {
+        "midi": 71,
+        "file": "electric/071_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "071_hard_rr1.ogg"
+      },
+      {
+        "midi": 71,
+        "file": "electric/071_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "071_hard_rr2.ogg"
+      },
+      {
+        "midi": 74,
+        "file": "electric/074_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "074_hard_rr1.ogg"
+      },
+      {
+        "midi": 74,
+        "file": "electric/074_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "074_hard_rr2.ogg"
+      },
+      {
+        "midi": 74,
+        "file": "electric/074_soft_rr1.ogg",
+        "velocity": "soft",
+        "rr": 1,
+        "source": "074_soft_rr1.ogg"
+      },
+      {
+        "midi": 77,
+        "file": "electric/077_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "077_hard_rr1.ogg"
+      },
+      {
+        "midi": 77,
+        "file": "electric/077_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "077_hard_rr2.ogg"
+      },
+      {
+        "midi": 80,
+        "file": "electric/080_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "080_hard_rr1.ogg"
+      },
+      {
+        "midi": 80,
+        "file": "electric/080_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "080_hard_rr2.ogg"
+      },
+      {
+        "midi": 82,
+        "file": "electric/082_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "082_hard_rr1.ogg"
+      },
+      {
+        "midi": 82,
+        "file": "electric/082_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "082_hard_rr2.ogg"
+      },
+      {
+        "midi": 85,
+        "file": "electric/085_hard_rr1.ogg",
+        "velocity": "hard",
+        "rr": 1,
+        "source": "085_hard_rr1.ogg"
+      },
+      {
+        "midi": 85,
+        "file": "electric/085_hard_rr2.ogg",
+        "velocity": "hard",
+        "rr": 2,
+        "source": "085_hard_rr2.ogg"
+      }
+    ]
+  },
+  "bass": {
+    "instrument": "Fingered electric bass, Yamaha RBX",
+    "zones": [
+      {"midi": 28, "file": "bass/028.ogg", "velocity": "mf", "rr": 1, "source": "finger/E.flac"},
+      {"midi": 29, "file": "bass/029.ogg", "velocity": "mf", "rr": 1, "source": "finger/F.flac"},
+      {"midi": 30, "file": "bass/030.ogg", "velocity": "mf", "rr": 1, "source": "finger/F#.flac"},
+      {"midi": 31, "file": "bass/031.ogg", "velocity": "mf", "rr": 1, "source": "finger/G.flac"},
+      {"midi": 32, "file": "bass/032.ogg", "velocity": "mf", "rr": 1, "source": "finger/G#.flac"},
+      {"midi": 33, "file": "bass/033.ogg", "velocity": "mf", "rr": 1, "source": "finger/A.flac"},
+      {"midi": 34, "file": "bass/034.ogg", "velocity": "mf", "rr": 1, "source": "finger/A#.flac"},
+      {"midi": 35, "file": "bass/035.ogg", "velocity": "mf", "rr": 1, "source": "finger/B.flac"},
+      {"midi": 36, "file": "bass/036.ogg", "velocity": "mf", "rr": 1, "source": "finger/C.flac"},
+      {"midi": 37, "file": "bass/037.ogg", "velocity": "mf", "rr": 1, "source": "finger/C#.flac"},
+      {"midi": 38, "file": "bass/038.ogg", "velocity": "mf", "rr": 1, "source": "finger/D.flac"},
+      {"midi": 39, "file": "bass/039.ogg", "velocity": "mf", "rr": 1, "source": "finger/D#.flac"},
+      {"midi": 40, "file": "bass/040.ogg", "velocity": "mf", "rr": 1, "source": "pick/E2.flac"}
+    ]
+  },
+  "ir": {
+    "cab": "ir/cab.wav",
+    "room": "ir/room.wav"
+  }
+}

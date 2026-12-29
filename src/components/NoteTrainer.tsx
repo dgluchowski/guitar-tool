@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Fretboard, { type CellMarker } from './Fretboard';
 import { useMicPitch } from '../hooks/useMicPitch';
 import { playChord, stopAll } from '../utils/audio';
+import ToneSelect from './ToneSelect';
 import {
   noteAtFret,
   pitchClassAtFret,
@@ -213,6 +214,7 @@ export function NoteTrainer({ tuning, instrument = 'guitar', leftHanded, numFret
             {status === 'starting' ? 'Starting…' : '▶ Start session'}
           </button>
         )}
+        <ToneSelect hidden={instrument === 'bass'} />
       </div>
 
       <details className="panel options-panel">

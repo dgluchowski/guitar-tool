@@ -3,6 +3,7 @@ import { resolveProgression, type KeyMode } from '../utils/keys';
 import { notesForChord, selectProgressionVoicings, voicePitchClasses, type ChordShape } from '../utils/engine';
 import { noteAtFret, type Instrument } from '../utils/notes';
 import { playProgression, stopAll } from '../utils/audio';
+import ToneSelect from './ToneSelect';
 import { bassFeelBeats, defaultFeelFor } from '../utils/bassPlayback';
 import { playerPlaybackKey } from '../utils/playbackKey';
 import TempoControl from './TempoControl';
@@ -123,6 +124,7 @@ export function ProgressionPlayer({
           </button>
         )}
         <TempoControl value={bpm} min={40} max={200} onChange={setTempo} />
+        <ToneSelect hidden={instrument === 'bass'} />
         <label className="check">
           <input
             type="checkbox"

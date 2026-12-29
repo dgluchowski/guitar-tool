@@ -5,6 +5,7 @@ import { CHORD_QUALITIES, identifyStatusCopy, openChordTarget } from '../utils/c
 import { degreeLabel } from '../utils/engine';
 import { noteAtFret, spellChordSymbol, spellPitchClass, tuningUsesFlats, type Instrument } from '../utils/notes';
 import { playChord, stopAll } from '../utils/audio';
+import ToneSelect from './ToneSelect';
 
 interface Props {
   tuning: string[];
@@ -109,6 +110,7 @@ export function IdentifyView({ tuning, instrument = 'guitar', leftHanded, numFre
         >
           ▶ Play chord
         </button>
+        <ToneSelect hidden={instrument === 'bass'} />
         <button type="button" className="btn" onClick={() => setFrets(tuning.map(() => null))} disabled={!sounding.length}>
           Clear
         </button>

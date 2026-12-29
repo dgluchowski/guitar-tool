@@ -631,6 +631,10 @@ select.control {
   text-transform: capitalize;
 }
 
+.tone-select .control {
+  min-width: 9.5rem;
+}
+
 .control:hover {
   border-color: var(--ink-tertiary);
 }

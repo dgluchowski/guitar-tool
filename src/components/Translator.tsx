@@ -14,6 +14,7 @@ import type { ScoreViewMode } from '../translator/layout';
 import type { MidiTrackInfo, PositionPref, Score } from '../translator/types';
 import { MAX_FRETS } from '../translator/types';
 import { playTimedChords, stopAll } from '../utils/audio';
+import ToneSelect from './ToneSelect';
 
 interface Props {
   tuning: string[];
@@ -327,6 +328,7 @@ export function Translator({ tuning, numFrets, instrument = 'guitar' }: Props) {
               <button type="button" className="btn btn-primary" onClick={() => void (playing ? stop() : play())}>
                 {playing ? 'Stop' : 'Play'}
               </button>
+              <ToneSelect hidden={instrument === 'bass'} />
               <button type="button" className="btn" onClick={() => void copyAscii()}>
                 {copied ? 'Copied' : 'Copy ASCII tab'}
               </button>
