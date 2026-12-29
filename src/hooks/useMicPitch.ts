@@ -5,8 +5,8 @@ import { frequencyToNote, type DetectedNote } from '../utils/notes';
 /** How many recent frames to median-filter, to reject single-frame octave/noise spikes. */
 const MEDIAN_WINDOW = 5;
 
-/** 35 Hz sits under a slightly flat 8-string low E (E1 = 41.2 Hz). */
-export const DEFAULT_MIN_FREQ = 35;
+/** 25 Hz sits under a slightly flat 5-string low B (B0 = 30.87 Hz) and drop-A (A0 = 27.5 Hz). */
+export const DEFAULT_MIN_FREQ = 25;
 /**
  * High enough for fret 24 on a high E (E6 ≈ 1318.5 Hz) and a 7-string high A
  * at the top of the neck (A6 = 1760 Hz). 1200 Hz dropped both.

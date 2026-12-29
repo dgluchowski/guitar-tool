@@ -1,3 +1,4 @@
+import bassGroove from './fixtures/bass-groove.txt?raw';
 import carcassiXml from './fixtures/carcassi-op59-prelude-2.musicxml?raw';
 import originalRiff from './fixtures/original-riff.musicxml?raw';
 import sorXml from './fixtures/sor-op60-no1.musicxml?raw';
@@ -10,6 +11,17 @@ export interface TranslatorExample {
   kind: 'musicxml' | 'ascii';
   data: string;
 }
+
+export const BASS_TRANSLATOR_EXAMPLES: TranslatorExample[] = [
+  {
+    id: 'bass-groove',
+    label: 'Bass groove',
+    detail: 'Original 8-bar funk-rock bass line — ASCII tab to bass clef',
+    fileName: 'bass-groove.txt',
+    kind: 'ascii',
+    data: bassGroove,
+  },
+];
 
 export const TRANSLATOR_EXAMPLES: TranslatorExample[] = [
   {

@@ -159,3 +159,15 @@ export function diatonicIndex(step: string, octave: number): number {
 export function trebleStaffPos(step: string, octave: number): number {
   return diatonicIndex(step, octave) - diatonicIndex('E', 4);
 }
+
+/** Bass staff: 0 is the bottom line (G2). Positive goes up. Line 4 is F3. */
+export function bassStaffPos(step: string, octave: number): number {
+  return diatonicIndex(step, octave) - diatonicIndex('G', 2);
+}
+
+export type ScoreClef = 'treble' | 'bass';
+
+/** Staff position of a written pitch on the active clef. */
+export function staffPosForClef(step: string, octave: number, clef: ScoreClef): number {
+  return clef === 'bass' ? bassStaffPos(step, octave) : trebleStaffPos(step, octave);
+}

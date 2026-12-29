@@ -5,8 +5,9 @@ export function progressionPlaybackKey(input: {
   neck: string;
   tuning: readonly string[];
   progression: readonly string[];
+  feel?: string;
 }): string {
-  return `${input.keyTonic}|${input.keyMode}|${input.neck}|${input.tuning.join(',')}|${input.progression.join('\u0001')}`;
+  return `${input.keyTonic}|${input.keyMode}|${input.neck}|${input.tuning.join(',')}|${input.progression.join('\u0001')}|${input.feel ?? ''}`;
 }
 
 /** Identity of a lesson player. Tempo and loop are read live and are not part of the key. */

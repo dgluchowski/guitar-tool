@@ -1,4 +1,4 @@
-import { accidentalFor, pitchFromMidi, trebleStaffPos, writtenPitch } from './pitch';
+import { accidentalFor, pitchFromMidi, staffPosForClef, writtenPitch, type ScoreClef } from './pitch';
 import type { Accidental, Score, ScoreMeasure, ScoreNote } from './types';
 import { bendIntervalLabel } from './types';
 import { durationBeamLevel } from './beams';
@@ -257,12 +257,12 @@ export function secondSeparation(leftHarmonic: boolean, rightHarmonic: boolean):
   return noteheadHalfWidth(leftHarmonic) + noteheadHalfWidth(rightHarmonic) + SECOND_GAP;
 }
 
-function chordSecondPad(notes: ScoreNote[]): number {
+function chordSecondPad(notes: ScoreNote[], clef: ScoreClef = 'treble'): number {
   const pitched = notes
     .filter((note) => note.pitch && !note.rest)
     .map((note) => {
       const written = writtenPitch(note.pitch!);
-      return { pos: trebleStaffPos(written.step, written.octave), harmonic: note.harmonic != null };
+      return { pos: staffPosForClef(written.step, written.octave, clef), harmonic: note.harmonic != null };
     })
     .sort((a, b) => a.pos - b.pos);
   let pad = 0;
@@ -275,9 +275,14 @@ function chordSecondPad(notes: ScoreNote[]): number {
 }
 
 /** Slot width from duration, widened when the tab label is longer than a fret number. */
-export function eventSlotWidth(notes: ScoreNote[], durationTicks: number, divisions: number): number {
+export function eventSlotWidth(
+  notes: ScoreNote[],
+  durationTicks: number,
+  divisions: number,
+  clef: ScoreClef = 'treble',
+): number {
   const labels = notes.filter((note) => !note.rest).map(tabFretWidth);
-  return Math.max(naturalSlotWidth(durationTicks, divisions), MIN_SLOT_WIDTH, 0, ...labels) + chordSecondPad(notes);
+  return Math.max(naturalSlotWidth(durationTicks, divisions), MIN_SLOT_WIDTH, 0, ...labels) + chordSecondPad(notes, clef);
 }
 
 /**
@@ -324,7 +329,7 @@ function eventDuration(notes: ScoreNote[], rest: ScoreNote | null, onset: number
   return Math.max(1, held);
 }
 
-function measureMinWidth(measure: ScoreMeasure, leading: number, divisions: number): number {
+function measureMinWidth(measure: ScoreMeasure, leading: number, divisions: number, clef: ScoreClef = 'treble'): number {
   const slots = eventSlots(measure);
   if (!slots.length) return leading + NOTE_LEFT_PAD + NOTE_RIGHT_PAD + MIN_SLOT_WIDTH;
   const widths = slots.map((slot, index) =>
@@ -332,6 +337,7 @@ function measureMinWidth(measure: ScoreMeasure, leading: number, divisions: numb
       slot.notes,
       eventDuration(slot.notes, slot.rest, slot.onset, slots[index + 1]?.onset ?? null),
       divisions,
+      clef,
     ),
   );
   return leading + NOTE_LEFT_PAD + NOTE_RIGHT_PAD + 12 + widths.reduce((sum, width) => sum + width, 0);
@@ -413,7 +419,7 @@ function overlapsLaterShortNotes(note: ScoreNote, notes: ScoreNote[]): boolean {
   );
 }
 
-function placeMeasureEvents(laid: LaidMeasure, lead: number, fifths: number, divisions: number): void {
+function placeMeasureEvents(laid: LaidMeasure, lead: number, fifths: number, divisions: number, clef: ScoreClef = 'treble'): void {
   const leftPad = Math.min(NOTE_LEFT_PAD, Math.max(6, laid.width - lead - 16));
   const rightPad = Math.min(NOTE_RIGHT_PAD, Math.max(8, laid.width - lead - leftPad - 10));
   const left = laid.x + lead + leftPad;
@@ -425,7 +431,7 @@ function placeMeasureEvents(laid: LaidMeasure, lead: number, fifths: number, div
     MIN_NOTE_GAP,
     laid.events.map((event) => event.duration),
     divisions,
-    laid.events.map((event) => eventSlotWidth(event.notes.map((note) => note.note), event.duration, divisions)),
+    laid.events.map((event) => eventSlotWidth(event.notes.map((note) => note.note), event.duration, divisions, clef)),
   );
   laid.events.forEach((event, index) => {
     event.x = xs[index] ?? (left + right) / 2;
@@ -488,6 +494,7 @@ export function layoutScore(
   width: number,
   stringCount: number,
   mode: ScoreViewMode = 'both',
+  clef: ScoreClef = 'treble',
 ): ScoreLayout {
   const inner = Math.max(280, width);
   const systems: LaidSystem[] = [];
@@ -551,14 +558,14 @@ export function layoutScore(
     const prev = score.measures[index - 1];
     const timeChanged = !prev || prev.beats !== measure.beats || prev.beatType !== measure.beatType;
     const previewLead = leadingWidth(true, Math.abs(score.keyFifths) > 0, timeChanged, score.keyFifths);
-    const previewWidth = Math.min(measureMinWidth(measure, previewLead, score.divisions), available);
+    const previewWidth = Math.min(measureMinWidth(measure, previewLead, score.divisions, clef), available);
     if (current.length && used + previewWidth > inner) flush(true);
 
     const showClef = mode !== 'tab' && current.length === 0;
     const showTime = mode !== 'tab' && (index === 0 || timeChanged);
     const showKey = mode !== 'tab' && (index === 0 || (showClef && Math.abs(score.keyFifths) > 0));
     const lead = leadingWidth(showClef, showKey, showTime, score.keyFifths);
-    const minWidth = Math.min(measureMinWidth(measure, lead, score.divisions), Math.max(24, inner - used));
+    const minWidth = Math.min(measureMinWidth(measure, lead, score.divisions, clef), Math.max(24, inner - used));
 
     const laid: LaidMeasure = {
       measure,
@@ -576,7 +583,7 @@ export function layoutScore(
         .filter((note) => note.pitch || note.dead)
         .map((note) => {
           const written = writtenPitch(note.pitch ?? pitchFromMidi(40));
-          const staffPos = trebleStaffPos(written.step, written.octave);
+          const staffPos = staffPosForClef(written.step, written.octave, clef);
           const bass = note.voice > 1 || overlapsLaterShortNotes(note, measure.notes);
           const beamable = note.type === 'eighth' || note.type === '16th' || note.type === '32nd';
           return {
@@ -615,6 +622,7 @@ export function layoutScore(
       leadingWidth(laid.showClef, laid.showKey, laid.showTime, score.keyFifths),
       score.keyFifths,
       score.divisions,
+      clef,
     );
 
     current.push(laid);

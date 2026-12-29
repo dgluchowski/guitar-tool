@@ -1,6 +1,6 @@
 import { getGenre } from '../data/genres';
 import { CHORD_QUALITIES, SCALE_TYPES, canonicalRoot } from './catalog';
-import { DEFAULT_TUNING, midiOf } from './notes';
+import { DEFAULT_TUNING, inferInstrument, midiOf, type Instrument } from './notes';
 import type { KeyMode } from './keys';
 import { progressionTokensFromText } from './progressionUi';
 
@@ -22,6 +22,8 @@ export const FRET_COUNTS = [15, 19, 22, 24] as const;
 
 export interface AppState {
   view: View;
+  /** Guitar or bass. Shared links restore this with the tuning. */
+  instrument: Instrument;
   tuning: string[];
   custom: boolean;
   leftHanded: boolean;
@@ -45,6 +47,7 @@ export interface AppState {
 
 export const DEFAULT_STATE: AppState = {
   view: 'explore',
+  instrument: 'guitar',
   tuning: [...DEFAULT_TUNING.strings],
   custom: false,
   leftHanded: false,
@@ -65,6 +68,7 @@ export const DEFAULT_STATE: AppState = {
 export function encodeState(s: AppState): string {
   const p = new URLSearchParams();
   p.set('v', s.view);
+  if (s.instrument === 'bass') p.set('i', 'bass');
   p.set('t', s.tuning.join(','));
   if (s.leftHanded) p.set('lh', '1');
   p.set('m', s.mode);
@@ -116,6 +120,9 @@ export function decodeState(hash: string): Partial<AppState> {
     v === 'translator'
   )
     out.view = v;
+  const instrumentKey = p.get('i');
+  const explicitInstrument = instrumentKey === 'bass' || instrumentKey === 'guitar' ? instrumentKey : null;
+  if (explicitInstrument) out.instrument = explicitInstrument;
   const t = p.get('t');
   if (t) {
     const strings = t.split(',').filter(Boolean);
@@ -127,7 +134,10 @@ export function decodeState(hash: string): Partial<AppState> {
       out.tuning = strings;
       // A decoded tuning closes the custom editor. TuningSelector still matches presets.
       out.custom = false;
+      out.instrument = inferInstrument(strings, explicitInstrument);
     }
+  } else if (!explicitInstrument) {
+    // Leave instrument unset so a partial hash keeps the session's instrument.
   }
   const lh = p.get('lh');
   if (lh === '1') out.leftHanded = true;
@@ -173,6 +183,7 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
 function statesEqual(a: AppState, b: AppState): boolean {
   return (
     a.view === b.view &&
+    a.instrument === b.instrument &&
     a.custom === b.custom &&
     a.leftHanded === b.leftHanded &&
     a.mode === b.mode &&
@@ -201,6 +212,7 @@ export function mergeHashState(current: AppState, hash: string): AppState {
   const decoded = decodeState(raw);
   const next: AppState = { ...current, ...decoded };
   if (params.has('v')) {
+    if (decoded.instrument === undefined) next.instrument = DEFAULT_STATE.instrument;
     if (decoded.leftHanded === undefined) next.leftHanded = DEFAULT_STATE.leftHanded;
     if (decoded.numFrets === undefined) next.numFrets = DEFAULT_STATE.numFrets;
     if (decoded.practiceTool === undefined) next.practiceTool = DEFAULT_STATE.practiceTool;

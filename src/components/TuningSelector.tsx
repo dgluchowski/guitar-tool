@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Note } from 'tonal';
-import { findTuningPreset, standardTuningForCount, STRING_COUNTS, TUNINGS } from '../utils/notes';
+import {
+  findTuningPreset,
+  standardTuningForCount,
+  stringCountsFor,
+  tuningsFor,
+  type Instrument,
+} from '../utils/notes';
 import { guitarStringNumber } from '../utils/trainerCopy';
 import {
   MAX_TUNING_STRINGS,
   noteWithOctave,
-  parseTuningText,
   pitchChoices,
   tuningToText,
   writtenPitchClass,
@@ -15,6 +20,8 @@ const PITCH_CLASSES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#
 const NARROW_QUERY = '(max-width: 720px)';
 
 interface Props {
+  instrument: Instrument;
+  onInstrumentChange: (instrument: Instrument) => void;
   tuning: string[];
   onChange: (tuning: string[]) => void;
   custom: boolean;
@@ -22,8 +29,8 @@ interface Props {
 }
 
 /** Does the current tuning match a named preset? */
-function matchingPresetId(tuning: string[]): string {
-  return findTuningPreset(tuning)?.id ?? 'custom';
+function matchingPresetId(tuning: string[], instrument: Instrument): string {
+  return findTuningPreset(tuning, instrument)?.id ?? 'custom';
 }
 
 function subscribeNarrow(onChange: () => void) {
@@ -42,31 +49,27 @@ function useNarrow(): boolean {
   return useSyncExternalStore(subscribeNarrow, narrowNow, () => false);
 }
 
-export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Props) {
-  const selected = custom ? 'custom' : matchingPresetId(tuning);
+export function TuningSelector({
+  instrument,
+  onInstrumentChange,
+  tuning,
+  onChange,
+  custom,
+  onCustomChange,
+}: Props) {
+  const selected = custom ? 'custom' : matchingPresetId(tuning, instrument);
   const narrow = useNarrow();
   const [expanded, setExpanded] = useState(false);
 
-  const [showIO, setShowIO] = useState(false);
-  const [importText, setImportText] = useState('');
-  const [ioError, setIoError] = useState('');
-  const [imported, setImported] = useState<number | null>(null);
-  const [copied, setCopied] = useState(false);
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (copyTimer.current) clearTimeout(copyTimer.current);
-    },
-    [],
-  );
+  const presets = tuningsFor(instrument);
+  const counts = stringCountsFor(instrument);
 
   const handlePreset = (id: string) => {
     if (id === 'custom') {
       onCustomChange(true);
       return;
     }
-    const preset = TUNINGS.find((t) => t.id === id);
+    const preset = presets.find((t) => t.id === id);
     if (preset) {
       onCustomChange(false);
       onChange([...preset.strings]);
@@ -75,7 +78,7 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
 
   const handleStringCount = (count: number) => {
     if (count === tuning.length) return;
-    const preset = standardTuningForCount(count);
+    const preset = standardTuningForCount(count, instrument);
     if (!preset) return;
     onCustomChange(false);
     onChange([...preset.strings]);
@@ -117,39 +120,11 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
 
   const tuningText = tuningToText(tuning);
 
-  const copyTuning = async () => {
-    try {
-      await navigator.clipboard.writeText(tuningText);
-      setCopied(true);
-      if (copyTimer.current) clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard may be unavailable (e.g. insecure context); the text stays
-      // selectable in the box so the user can copy it manually.
-      setIoError('Copy failed — select the text and copy it manually.');
-    }
-  };
-
-  const importTuning = () => {
-    const parsed = parseTuningText(importText);
-    if (!parsed) {
-      setImported(null);
-      setIoError('Enter 2–12 notes with octaves, e.g. "D2 G2 C3 F3 A3 D4".');
-      return;
-    }
-    setIoError('');
-    setImportText('');
-    setImported(parsed.length);
-    // Let preset auto-detection decide whether this is a named tuning or custom.
-    onCustomChange(false);
-    onChange(parsed);
-  };
-
-  const presetsForCount = TUNINGS.filter((t) => t.strings.length === tuning.length);
-  const selectedPreset = selected === 'custom' ? undefined : TUNINGS.find((t) => t.id === selected);
-  const stringCountOptions = (STRING_COUNTS as readonly number[]).includes(tuning.length)
-    ? STRING_COUNTS
-    : [...STRING_COUNTS, tuning.length].sort((a, b) => a - b);
+  const presetsForCount = presets.filter((t) => t.strings.length === tuning.length);
+  const selectedPreset = selected === 'custom' ? undefined : presets.find((t) => t.id === selected);
+  const stringCountOptions = (counts as readonly number[]).includes(tuning.length)
+    ? counts
+    : [...counts, tuning.length].sort((a, b) => a - b);
   const showEditor = !narrow || expanded;
 
   return (
@@ -171,21 +146,38 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
 
       {showEditor && (
         <>
-          <div className="control-row">
-            <label className="field">
-              Strings
-              <select
-                value={tuning.length}
-                onChange={(e) => handleStringCount(Number(e.target.value))}
-                className="control"
-              >
-                {stringCountOptions.map((count) => (
-                  <option key={count} value={count}>
-                    {count}
-                  </option>
+          <div className="control-row instrument-controls">
+            <div className="field">
+              Instrument
+              <div className="seg" role="group" aria-label="Instrument">
+                {(['guitar', 'bass'] as const).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={instrument === id}
+                    onClick={() => onInstrumentChange(id)}
+                  >
+                    {id === 'bass' ? 'Bass' : 'Guitar'}
+                  </button>
                 ))}
-              </select>
-            </label>
+              </div>
+            </div>
+
+            <div className="field">
+              Strings
+              <div className="seg" role="group" aria-label="String count">
+                {stringCountOptions.map((count) => (
+                  <button
+                    key={count}
+                    type="button"
+                    aria-pressed={tuning.length === count}
+                    onClick={() => handleStringCount(count)}
+                  >
+                    {count}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <label className="field">
               Tuning
@@ -198,18 +190,6 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
                 <option value="custom">Custom…</option>
               </select>
             </label>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowIO((v) => !v);
-                setIoError('');
-              }}
-              aria-expanded={showIO}
-              className="btn"
-            >
-              {showIO ? 'Hide import/export' : 'Import / Export'}
-            </button>
           </div>
 
           {selectedPreset?.sources && selectedPreset.sources.length > 0 && (
@@ -224,49 +204,6 @@ export function TuningSelector({ tuning, onChange, custom, onCustomChange }: Pro
                 </span>
               ))}
             </p>
-          )}
-
-          {showIO && (
-            <div className="inset">
-              <div className="hint hint-flush">
-                Export this tuning (low → high), or paste one to import:
-              </div>
-              <div className="toolbar">
-                <input
-                  readOnly
-                  value={tuningText}
-                  onFocus={(e) => e.currentTarget.select()}
-                  aria-label="Current tuning as text"
-                  className="control mono grow"
-                />
-                <button type="button" onClick={copyTuning} className="btn btn-sm">
-                  {copied ? 'Copied!' : 'Copy'}
-                </button>
-              </div>
-              <div className="toolbar">
-                <input
-                  value={importText}
-                  onChange={(e) => setImportText(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && importTuning()}
-                  placeholder="Paste tuning, e.g. D2 G2 C3 F3 A3 D4"
-                  aria-label="Tuning text to import"
-                  className="control grow"
-                />
-                <button type="button" onClick={importTuning} disabled={!importText.trim()} className="btn btn-primary btn-sm">
-                  Import
-                </button>
-              </div>
-              {imported != null && (
-                <p role="status" className="hint hint-flush">
-                  Imported {imported}-string tuning.
-                </p>
-              )}
-              {ioError && (
-                <div role="alert" className="alert">
-                  {ioError}
-                </div>
-              )}
-            </div>
           )}
 
           {selected === 'custom' && (

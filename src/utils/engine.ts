@@ -1,5 +1,5 @@
 import { Chord, Scale, Note, Interval } from 'tonal';
-import { pitchClassAtFret } from './notes';
+import { chromaAtFret, inferInstrument, midiOf, noteAtFret, pitchClassAtFret, type Instrument } from './notes';
 
 /** A pitch class tagged with its interval/degree relative to the chord or scale root. */
 export interface PitchInfo {
@@ -213,6 +213,8 @@ export interface ShapeOptions {
   voicingStyle?: VoicingStyle;
   /** Allow open strings even when `positionRange` does not include fret 0. */
   allowOpenStrings?: boolean;
+  /** Bass voicings allow dyads, shells, and root-fifth grips. */
+  instrument?: Instrument;
 }
 
 /** One overlapping neck zone used by the position search. */
@@ -258,6 +260,7 @@ interface SearchContext {
   zoneStart: number | null;
   positionLabel: string | null;
   voicingStyle: VoicingStyle;
+  instrument: Instrument;
 }
 
 /**
@@ -294,6 +297,60 @@ export function stringGroupRange(stringCount: number, group: StringGroup): [numb
   if (group === 'high') return [stringCount - width, stringCount - 1];
   const start = Math.round((stringCount - width) / 2);
   return [start, start + width - 1];
+}
+
+/** MIDI of E2. Notes below this sit in the muddy bass register when stacked close together. */
+const BASS_MUD_MIDI = 40;
+
+/**
+ * Rank bass grips as playable 2–3 note shells. Close 4- and 5-string stacks in
+ * the low register score poorly; root–5th, root–3rd–5th, root–3rd–7th, and
+ * root–5th–octave shapes in a clear register score well.
+ */
+function bassVoicingAdjust(input: {
+  soundingIdx: number[];
+  frets: (number | null)[];
+  tuning: string[];
+  presentChromas: Set<number>;
+  rootChroma: number;
+  fifth: number | null;
+  third: number | null;
+  seventh: number | null;
+  rootFifth: boolean;
+  shell: boolean;
+}): number {
+  const { soundingIdx, frets, tuning, presentChromas, rootChroma, fifth, third, seventh, rootFifth, shell } = input;
+  const sounding = soundingIdx.length;
+  const midis = soundingIdx
+    .map((i) => midiOf(noteAtFret(tuning[i], frets[i]!)))
+    .filter((midi): midi is number => midi != null)
+    .sort((a, b) => a - b);
+  let adjust = 0;
+  if (sounding >= 4) adjust += 8 + (sounding - 4) * 3.5;
+  if (sounding === 2 || sounding === 3) adjust -= 2.2;
+  if (rootFifth && sounding === 2) adjust -= 2.4;
+  if (shell) adjust -= 2.6;
+  const rootThirdFifth =
+    presentChromas.has(rootChroma) && third != null && fifth != null && presentChromas.has(third) && presentChromas.has(fifth);
+  if (rootThirdFifth && sounding === 3) adjust -= 2.2;
+  const rootCount = soundingIdx.filter(
+    (i) => chromaAtFret(tuning[i], frets[i]!) === rootChroma,
+  ).length;
+  if (rootFifth && rootCount >= 2 && sounding === 3) adjust -= 2.0;
+  if (seventh != null && presentChromas.has(seventh) && sounding <= 3) adjust -= 0.6;
+
+  const lowest = midis[0] ?? 60;
+  const average = midis.length ? midis.reduce((sum, midi) => sum + midi, 0) / midis.length : 60;
+  if (average >= 43) adjust -= 1.4;
+  if (lowest >= BASS_MUD_MIDI) adjust -= 0.8;
+
+  for (let i = 1; i < midis.length; i++) {
+    const gap = midis[i] - midis[i - 1];
+    if (gap > 0 && gap <= 4 && midis[i - 1] < 43) adjust += sounding >= 3 ? 3.2 : 1.1;
+    if (gap >= 7) adjust -= 0.35;
+  }
+  if (lowest < BASS_MUD_MIDI && sounding >= 4) adjust += 6;
+  return adjust;
 }
 
 function labelForBaseFret(baseFret: number, maxFrets: number): string {
@@ -381,6 +438,7 @@ const LEGACY_CONTEXT: SearchContext = {
   zoneStart: null,
   positionLabel: null,
   voicingStyle: 'all',
+  instrument: 'guitar',
 };
 
 function inversionFromDegree(degree: string): InversionName {
@@ -461,8 +519,9 @@ function shapeFromFrets(
   ctx: SearchContext = LEGACY_CONTEXT,
 ): ChordShape | null {
   const soundingIdx = frets.map((f, i) => (f !== null ? i : -1)).filter((i) => i >= 0);
-  // Two strings can only sound two notes. Longer tunings still need a triad-sized grip.
-  const minSounding = tuning.length === 2 ? 2 : 3;
+  // Two strings can only sound two notes. Bass grips are often dyads. Guitar still wants a triad.
+  const bass = ctx.instrument === 'bass';
+  const minSounding = tuning.length === 2 || bass ? 2 : 3;
   if (soundingIdx.length < minSounding) return null;
 
   for (const i of soundingIdx) {
@@ -475,7 +534,7 @@ function shapeFromFrets(
   }
 
   const presentChromas = new Set(
-    soundingIdx.map((i) => Note.chroma(pitchClassAtFret(tuning[i], frets[i]!))!),
+    soundingIdx.map((i) => chromaAtFret(tuning[i], frets[i]!)!),
   );
   if ([...presentChromas].some((c) => !tones.chromaSet.has(c))) return null;
 
@@ -502,7 +561,9 @@ function shapeFromFrets(
     // A 2-string tuning cannot hold three essential tones, so a partial grip
     // (root+fifth of a triad, for example) is still a real shape.
     const partialOk = tuning.length === 2 && tones.essentialChromas.length > tuning.length;
-    if (!partialOk) return null;
+    // Bass players routinely outline a chord with a dyad, a shell, or root-fifth-octave.
+    const bassOk = bass && soundingIdx.length >= 2 && presentChromas.has(tones.rootChroma);
+    if (!partialOk && !bassOk) return null;
   }
 
   const fretted = soundingIdx.map((i) => frets[i]!).filter((f) => f > 0);
@@ -524,20 +585,42 @@ function shapeFromFrets(
   for (let i = firstS; i <= lastS; i++) if (frets[i] === null) innerMutes++;
 
   const mutedCount = frets.filter((f) => f === null).length;
-  const bassChroma = Note.chroma(pitchClassAtFret(tuning[firstS], frets[firstS]!))!;
+  const bassChroma = chromaAtFret(tuning[firstS], frets[firstS]!)!;
   const bassIsRoot = bassChroma === tones.rootChroma;
   const missing = tones.chordChromas.filter((c) => !presentChromas.has(c));
   const positionPenalty =
     ctx.zoneStart == null ? baseFret * 0.5 : Math.max(0, baseFret - ctx.zoneStart) * 0.3;
+
+  const fifth = toneChroma(tones, 5);
+  const third = toneChroma(tones, 3);
+  const seventh = toneChroma(tones, 7);
+  const hasRoot = presentChromas.has(tones.rootChroma);
+  const rootFifth = hasRoot && fifth != null && presentChromas.has(fifth);
+  const shell = hasRoot && third != null && seventh != null && presentChromas.has(third) && presentChromas.has(seventh);
+  const bassAdjust = bass
+    ? bassVoicingAdjust({
+        soundingIdx,
+        frets,
+        tuning,
+        presentChromas,
+        rootChroma: tones.rootChroma,
+        fifth,
+        third,
+        seventh,
+        rootFifth,
+        shell,
+      })
+    : 0;
 
   const score =
     positionPenalty +
     span * 1.2 +
     fingers * 1.0 +
     innerMutes * 3 +
-    (bassIsRoot ? 0 : 2.5) +
-    missing.length * 3 +
-    mutedCount * 1.5;
+    (bassIsRoot ? 0 : bass ? 5.2 : 2.5) +
+    missing.length * (bass ? 1.4 : 3) +
+    mutedCount * (bass ? 0.4 : 1.5) +
+    bassAdjust;
 
   const positions: FretPosition[] = soundingIdx.map((i) => {
     const pc = pitchClassAtFret(tuning[i], frets[i]!);
@@ -576,7 +659,7 @@ function searchPlayable(tuning: string[], tones: ChordToneInfo, ctx: SearchConte
     const arr: (number | null)[] = [];
     for (let f = 0; f <= maxFrets; f++) {
       if (!fretAllowed(f, ctx)) continue;
-      const c = Note.chroma(pitchClassAtFret(open, f));
+      const c = chromaAtFret(open, f);
       if (c != null && tones.chromaSet.has(c)) arr.push(f);
     }
     if (allowMutedStrings) arr.push(null);
@@ -588,15 +671,18 @@ function searchPlayable(tuning: string[], tones: ChordToneInfo, ctx: SearchConte
   const cur: (number | null)[] = new Array(n).fill(null);
 
   const evaluate = () => {
-    const shape = shapeFromFrets(cur.slice(), tuning, tones, ctx);
+    const shape = shapeFromFrets(cur, tuning, tones, ctx);
     if (!shape) return;
-    const key = shape.frets.map((f) => (f === null ? 'x' : f)).join('-');
+    const frets = cur.slice();
+    const key = frets.map((f) => (f === null ? 'x' : f)).join('-');
     if (seen.has(key)) return;
     seen.add(key);
-    shapes.push(shape);
+    shapes.push({ ...shape, frets });
   };
 
-  const recurse = (i: number, minF: number, maxF: number) => {
+  const minSounding = n === 2 || ctx.instrument === 'bass' ? 2 : 3;
+  const recurse = (i: number, minF: number, maxF: number, sounding: number) => {
+    if (sounding + (n - i) < minSounding) return;
     if (i === n) {
       evaluate();
       return;
@@ -610,12 +696,12 @@ function searchPlayable(tuning: string[], tones: ChordToneInfo, ctx: SearchConte
         if (nMax - nMin >= maxFretSpan) continue;
       }
       cur[i] = c;
-      recurse(i + 1, nMin, nMax);
+      recurse(i + 1, nMin, nMax, sounding + (c !== null ? 1 : 0));
       cur[i] = null;
     }
   };
 
-  recurse(0, Infinity, -Infinity);
+  recurse(0, Infinity, -Infinity, 0);
   shapes.sort((a, b) => a.score - b.score);
   return shapes.slice(0, limit);
 }
@@ -675,11 +761,11 @@ function expandWindow(
     if (!fillExtras) return [null];
     const opts: (number | null)[] = [null];
     if (allowOpen) {
-      const openChroma = Note.chroma(pitchClassAtFret(tuning[i], 0));
+      const openChroma = chromaAtFret(tuning[i], 0);
       if (openChroma != null && tones.chromaSet.has(openChroma)) opts.push(0);
     }
     if (baseFret > 0) {
-      const barreChroma = Note.chroma(pitchClassAtFret(tuning[i], baseFret));
+      const barreChroma = chromaAtFret(tuning[i], baseFret);
       if (barreChroma != null && tones.chromaSet.has(barreChroma)) opts.push(baseFret);
     }
     return opts;
@@ -716,7 +802,7 @@ interface WindowPlan {
  * inside it produce the smaller grips, and a 7+ string tuning slides that
  * window so the low strings are searched too.
  */
-function windowPlans(style: VoicingStyle, group: [number, number]): WindowPlan[] {
+function windowPlans(style: VoicingStyle, group: [number, number], instrument: Instrument = 'guitar'): WindowPlan[] {
   const [g0, g1] = group;
   const width = g1 - g0 + 1;
   const specs: { size: number; allowMuted: boolean }[] = [];
@@ -727,8 +813,10 @@ function windowPlans(style: VoicingStyle, group: [number, number]): WindowPlan[]
     specs.push({ size: 4, allowMuted: true });
   } else {
     const size = Math.min(6, width);
-    const minSize = style === 'full' ? 4 : 3;
+    const minSize = style === 'full' ? (instrument === 'bass' ? 2 : 4) : instrument === 'bass' ? 2 : 3;
     if (size >= minSize) specs.push({ size, allowMuted: true });
+    if (instrument === 'bass' && width >= 2) specs.push({ size: 2, allowMuted: false });
+    if (instrument === 'bass' && width >= 3) specs.push({ size: 3, allowMuted: true });
   }
 
   const plans: WindowPlan[] = [];
@@ -757,7 +845,7 @@ function pushShape(shapes: ChordShape[], seen: Set<string>, shape: ChordShape | 
 function searchFiltered(tuning: string[], tones: ChordToneInfo, ctx: SearchContext, limit: number): ChordShape[] {
   const group = stringGroupRange(tuning.length, 'all');
   // stringGroup is applied by the caller via the context's window list.
-  const plans = windowPlans(ctx.voicingStyle, group);
+  const plans = windowPlans(ctx.voicingStyle, group, ctx.instrument);
   const shapes: ChordShape[] = [];
   const seen = new Set<string>();
   const windowLimit = Math.max(limit, 40);
@@ -815,6 +903,7 @@ function makeContext(options: ShapeOptions, zone?: NeckZone): SearchContext {
     zoneStart: zone ? zone.range[0] : null,
     positionLabel: zone?.label ?? null,
     voicingStyle: options.voicingStyle ?? 'all',
+    instrument: options.instrument ?? 'guitar',
   };
 }
 
@@ -834,19 +923,20 @@ export function findChordShapesByPosition(
   const maxFrets = options.maxFrets ?? 15;
   const tones = chordToneInfo(chordSymbol);
   if (!tones || tuning.length < 2) return [];
-  const zones = options.positionRange
+  const resolved = { ...options, instrument: options.instrument ?? inferInstrument(tuning) };
+  const zones = resolved.positionRange
     ? [
         {
           id: 'custom',
-          label: labelForBaseFret(options.positionRange[0], maxFrets),
-          range: options.positionRange,
+          label: labelForBaseFret(resolved.positionRange[0], maxFrets),
+          range: resolved.positionRange,
         },
       ]
     : neckZones(maxFrets);
 
   return zones.map((zone) => {
-    const ctx = makeContext({ ...options, maxFrets }, zone);
-    const found = searchInGroup(tuning, tones, ctx, options.stringGroup ?? 'all', PER_ZONE_SCAN);
+    const ctx = makeContext({ ...resolved, maxFrets }, zone);
+    const found = searchInGroup(tuning, tones, ctx, resolved.stringGroup ?? 'all', PER_ZONE_SCAN);
     return { zone, shapes: found.slice(0, PER_ZONE_LIMIT), count: found.length };
   });
 }
@@ -869,23 +959,27 @@ export function findChordShapes(
 ): ChordShape[] {
   const tones = chordToneInfo(chordSymbol);
   if (!tones || tuning.length < 2) return [];
-  const limit = options.limit ?? 8;
+  const resolved = { ...options, instrument: options.instrument ?? inferInstrument(tuning) };
+  const limit = resolved.limit ?? 8;
   const filtered =
-    options.positionRange != null ||
-    (options.stringGroup != null && options.stringGroup !== 'all') ||
-    (options.voicingStyle != null && options.voicingStyle !== 'all');
+    resolved.positionRange != null ||
+    (resolved.stringGroup != null && resolved.stringGroup !== 'all') ||
+    (resolved.voicingStyle != null && resolved.voicingStyle !== 'all');
   if (filtered) {
-    const ctx = makeContext(options, options.positionRange
+    const ctx = makeContext(resolved, resolved.positionRange
       ? {
           id: 'custom',
-          label: labelForBaseFret(options.positionRange[0], options.maxFrets ?? 12),
-          range: options.positionRange,
+          label: labelForBaseFret(resolved.positionRange[0], resolved.maxFrets ?? 12),
+          range: resolved.positionRange,
         }
       : undefined);
-    return searchInGroup(tuning, tones, ctx, options.stringGroup ?? 'all', limit);
+    return searchInGroup(tuning, tones, ctx, resolved.stringGroup ?? 'all', limit);
   }
-  const ctx = makeContext(options);
-  if (tuning.length <= 6) return searchPlayable(tuning, tones, ctx, limit);
+  const ctx = makeContext(resolved);
+  if (ctx.instrument === 'bass' || tuning.length <= 6) {
+    if (ctx.instrument === 'bass') return searchFiltered(tuning, tones, ctx, limit);
+    return searchPlayable(tuning, tones, ctx, limit);
+  }
   return searchExtended(tuning, tones, ctx, limit);
 }
 
@@ -902,9 +996,10 @@ function progressionPool(
   tuning: string[],
   maxFrets: number,
   choice: NeckZoneChoice,
+  instrument?: Instrument,
 ): ChordShape[] {
   if (choice === 'smooth') {
-    return findChordShapesByPosition(symbol, tuning, { maxFrets }).flatMap((bucket) => bucket.shapes.slice(0, 2));
+    return findChordShapesByPosition(symbol, tuning, { maxFrets, instrument }).flatMap((bucket) => bucket.shapes.slice(0, 2));
   }
   const [lo, hi] = PROGRESSION_ZONES[choice];
   if (lo > maxFrets) return [];
@@ -912,6 +1007,7 @@ function progressionPool(
     maxFrets,
     positionRange: [lo, Math.min(hi, maxFrets)],
     limit: 8,
+    instrument,
   });
 }
 
@@ -925,10 +1021,11 @@ export function selectProgressionVoicings(
   tuning: string[],
   maxFrets: number,
   choice: NeckZoneChoice,
+  instrument?: Instrument,
 ): (ChordShape | null)[] {
   let previous: ChordShape | null = null;
   return symbols.map((symbol) => {
-    const pool = progressionPool(symbol, tuning, maxFrets, choice);
+    const pool = progressionPool(symbol, tuning, maxFrets, choice, instrument);
     if (!pool.length) {
       previous = null;
       return null;

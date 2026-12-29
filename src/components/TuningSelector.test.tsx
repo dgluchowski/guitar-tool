@@ -13,7 +13,14 @@ function selectByLabel(html: string, label: string): string {
 describe('custom string numbers', () => {
   it('numbers low E as 6 and high E as 1', () => {
     const html = renderToStaticMarkup(
-      <TuningSelector tuning={STANDARD} custom onChange={() => {}} onCustomChange={() => {}} />,
+      <TuningSelector
+        instrument="guitar"
+        onInstrumentChange={() => {}}
+        tuning={STANDARD}
+        custom
+        onChange={() => {}}
+        onCustomChange={() => {}}
+      />,
     );
     const numbers = [...html.matchAll(/class="string-index">(\d+)</g)].map((match) => match[1]);
     expect(numbers).toEqual(['6', '5', '4', '3', '2', '1']);
@@ -32,13 +39,46 @@ describe('custom string numbers', () => {
     expect(html).toContain('+ High string');
     expect(html).not.toContain('− Low string');
     expect(html).not.toContain('− High string');
+    expect(html).not.toContain('Import / Export');
+    expect(html).not.toContain('Hide import/export');
+  });
+});
+
+describe('instrument controls', () => {
+  it('shows instrument, string count, and tuning without an import/export button', () => {
+    const html = renderToStaticMarkup(
+      <TuningSelector
+        instrument="bass"
+        onInstrumentChange={() => {}}
+        tuning={['B0', 'E1', 'A1', 'D2', 'G2']}
+        custom={false}
+        onChange={() => {}}
+        onCustomChange={() => {}}
+      />,
+    );
+    expect(html).toContain('aria-label="Instrument"');
+    expect(html).toContain('aria-label="String count"');
+    expect(html).toContain('>Bass<');
+    expect(html).toContain('>5<');
+    expect(html).toContain('Standard');
+    expect(html).not.toContain('Import / Export');
+    expect(html).not.toContain('Hide import/export');
+    expect(html).not.toContain('Tuning text to import');
+    expect(html).not.toContain('Current tuning as text');
   });
 });
 
 describe('flat pitch dropdown', () => {
   it('keeps Eb in the pitch control instead of swapping it for D#', () => {
     const html = renderToStaticMarkup(
-      <TuningSelector tuning={FLAT} custom onChange={() => {}} onCustomChange={() => {}} />,
+      <TuningSelector
+        instrument="guitar"
+        onInstrumentChange={() => {}}
+        tuning={FLAT}
+        custom
+        onChange={() => {}}
+        onCustomChange={() => {}}
+      />,
     );
     const low = selectByLabel(html, 'String 6 pitch');
     expect(low).toContain('<option value="Eb" selected="">Eb</option>');

@@ -74,6 +74,7 @@ describe('decodeState', () => {
     const decoded = decodeState(hash);
     expect(decoded).toEqual({
       view: 'explore',
+      instrument: 'guitar',
       tuning: ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'],
       custom: false,
       leftHanded: true,

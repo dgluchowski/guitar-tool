@@ -4,11 +4,13 @@ import ScaleView from './ScaleView';
 import ProgressionPlayer from './ProgressionPlayer';
 import type { ChordShape } from '../utils/engine';
 import { GENRES, getGenre, type Genre, type Lesson, type LessonContent } from '../data/genres';
+import { genreForInstrument, genresForInstrument } from '../data/genreBass';
 import type { KeyMode } from '../utils/keys';
-import { sameTuning } from '../utils/notes';
+import { sameTuning, type Instrument } from '../utils/notes';
 
 interface Props {
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
   genreId: string | null;
@@ -27,6 +29,7 @@ interface Props {
 
 export function Genres({
   tuning,
+  instrument = 'guitar',
   leftHanded,
   numFrets,
   genreId,
@@ -38,7 +41,10 @@ export function Genres({
   onOpenScale,
   onOpenProgression,
 }: Props) {
-  const genre = useMemo(() => (genreId ? getGenre(genreId) : undefined), [genreId]);
+  const genre = useMemo(() => {
+    const found = genreId ? getGenre(genreId) : undefined;
+    return found ? genreForInstrument(found, instrument) : undefined;
+  }, [genreId, instrument]);
   const lesson = useMemo(
     () => (genre && lessonId ? genre.lessons.find((l) => l.id === lessonId) : undefined),
     [genre, lessonId],
@@ -47,6 +53,7 @@ export function Genres({
   if (!genre) {
     return (
       <GenreList
+        instrument={instrument}
         onSelect={(id) => {
           onGenreChange(id);
           onLessonChange(null);
@@ -61,6 +68,7 @@ export function Genres({
         genre={genre}
         lesson={lesson}
         tuning={tuning}
+        instrument={instrument}
         leftHanded={leftHanded}
         numFrets={numFrets}
         onUseTuning={onUseTuning}
@@ -79,6 +87,7 @@ export function Genres({
       onOpenScale={onOpenScale}
       onOpenProgression={onOpenProgression}
       onOpenLesson={onLessonChange}
+      instrument={instrument}
       onBack={() => {
         onGenreChange(null);
         onLessonChange(null);
@@ -98,12 +107,13 @@ function UnverifiedBadge() {
   );
 }
 
-function GenreList({ onSelect }: { onSelect: (id: string) => void }) {
+function GenreList({ instrument, onSelect }: { instrument: Instrument; onSelect: (id: string) => void }) {
+  const genres = genresForInstrument(GENRES, instrument);
   return (
     <div className="stack">
       <p className="muted">Pick a genre to open its lessons, tunings, and progressions.</p>
       <div className="card-grid">
-        {GENRES.map((g) => (
+        {genres.map((g) => (
           <button key={g.id} type="button" onClick={() => onSelect(g.id)} className="genre-card">
             <div className="row-between">
               <span className="title">{g.name}</span>
@@ -127,6 +137,7 @@ interface DetailProps {
   onOpenProgression: (numerals: string[], keyTonic: string, keyMode: KeyMode) => void;
   onOpenLesson: (id: string) => void;
   onBack: () => void;
+  instrument?: Instrument;
 }
 
 function GenreDetail({
@@ -254,6 +265,7 @@ interface LessonProps {
   genre: Genre;
   lesson: Lesson;
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
   onUseTuning: (strings: string[], name: string) => void;
@@ -261,7 +273,7 @@ interface LessonProps {
   onBack: () => void;
 }
 
-function LessonView({ genre, lesson, tuning, leftHanded, numFrets, onUseTuning, onOpenLesson, onBack }: LessonProps) {
+function LessonView({ genre, lesson, tuning, instrument = 'guitar', leftHanded, numFrets, onUseTuning, onOpenLesson, onBack }: LessonProps) {
   const index = genre.lessons.findIndex((item) => item.id === lesson.id);
   const previous = index > 0 ? genre.lessons[index - 1] : undefined;
   const next = index >= 0 && index < genre.lessons.length - 1 ? genre.lessons[index + 1] : undefined;
@@ -288,6 +300,7 @@ function LessonView({ genre, lesson, tuning, leftHanded, numFrets, onUseTuning, 
         lessonId={lesson.id}
         content={lesson.content}
         tuning={tuning}
+        instrument={instrument}
         leftHanded={leftHanded}
         numFrets={numFrets}
         onUseTuning={onUseTuning}
@@ -309,6 +322,7 @@ export function LessonContentView({
   lessonId,
   content,
   tuning,
+  instrument = 'guitar',
   leftHanded,
   numFrets,
   onUseTuning,
@@ -316,19 +330,21 @@ export function LessonContentView({
   lessonId: string;
   content: LessonContent;
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
   onUseTuning: (strings: string[], name: string) => void;
 }) {
   switch (content.kind) {
     case 'chord':
-      return <ChordView chordSymbol={content.chordSymbol} tuning={tuning} leftHanded={leftHanded} numFrets={numFrets} />;
+      return <ChordView chordSymbol={content.chordSymbol} tuning={tuning} instrument={instrument} leftHanded={leftHanded} numFrets={numFrets} />;
     case 'scale':
       return (
         <ScaleView
           root={content.root}
           scaleType={content.scaleType}
           tuning={tuning}
+          instrument={instrument}
           leftHanded={leftHanded}
           numFrets={numFrets}
         />
@@ -339,6 +355,7 @@ export function LessonContentView({
           key={lessonId}
           content={content}
           tuning={tuning}
+          instrument={instrument}
           leftHanded={leftHanded}
           numFrets={numFrets}
         />
@@ -369,11 +386,13 @@ export function LessonContentView({
 function ProgressionLesson({
   content,
   tuning,
+  instrument = 'guitar',
   leftHanded,
   numFrets,
 }: {
   content: Extract<LessonContent, { kind: 'progression' }>;
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
 }) {
@@ -387,6 +406,7 @@ function ProgressionLesson({
           keyTonic={content.keyTonic}
           keyMode={content.keyMode}
           tuning={tuning}
+          instrument={instrument}
           numFrets={numFrets}
           onSelectChord={(symbol, shape) => {
             setSelectedChord(symbol);
@@ -398,6 +418,7 @@ function ProgressionLesson({
         <ChordView
           chordSymbol={selectedChord}
           tuning={tuning}
+          instrument={instrument}
           leftHanded={leftHanded}
           numFrets={numFrets}
           overrideShape={activeShape}

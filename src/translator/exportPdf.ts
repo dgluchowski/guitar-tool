@@ -141,10 +141,15 @@ function innerScoreMarkup(markup: string): string {
 }
 
 /** Self-contained white-background SVG pages for the selected score view. */
-export function buildScorePrintPages(score: Score, tuning: string[], mode: ScoreViewMode = 'both'): PrintPage[] {
-  const layout = layoutScore(score, PDF_SCORE_WIDTH, tuning.length, mode);
+export function buildScorePrintPages(
+  score: Score,
+  tuning: string[],
+  mode: ScoreViewMode = 'both',
+  clef: 'treble' | 'bass' = 'treble',
+): PrintPage[] {
+  const layout = layoutScore(score, PDF_SCORE_WIDTH, tuning.length, mode, clef);
   const markup = renderToStaticMarkup(
-    createElement(ScoreView, { score, tuning, width: PDF_SCORE_WIDTH, mode }),
+    createElement(ScoreView, { score, tuning, width: PDF_SCORE_WIDTH, mode, clef }),
   );
   const inner = innerScoreMarkup(markup);
   const firstAvail = PDF_PAGE_HEIGHT - FIRST_HEADER - FOOTER;
@@ -296,8 +301,13 @@ async function rasterizePage(page: PrintPage, scale = 3): Promise<RgbPage> {
 }
 
 /** Build a downloadable black-on-white PDF of the current score view. */
-export async function buildScorePdf(score: Score, tuning: string[], mode: ScoreViewMode = 'both'): Promise<Blob> {
-  const pages = buildScorePrintPages(score, tuning, mode);
+export async function buildScorePdf(
+  score: Score,
+  tuning: string[],
+  mode: ScoreViewMode = 'both',
+  clef: 'treble' | 'bass' = 'treble',
+): Promise<Blob> {
+  const pages = buildScorePrintPages(score, tuning, mode, clef);
   const rasters: RgbPage[] = [];
   for (const page of pages) rasters.push(await rasterizePage(page));
   const bytes = await encodePdfFromRgbPages(rasters, score.title || 'Score');
@@ -315,7 +325,12 @@ export function downloadBlob(filename: string, blob: Blob): void {
   URL.revokeObjectURL(url);
 }
 
-export async function downloadScorePdf(score: Score, tuning: string[], mode: ScoreViewMode = 'both'): Promise<void> {
-  const blob = await buildScorePdf(score, tuning, mode);
+export async function downloadScorePdf(
+  score: Score,
+  tuning: string[],
+  mode: ScoreViewMode = 'both',
+  clef: 'treble' | 'bass' = 'treble',
+): Promise<void> {
+  const blob = await buildScorePdf(score, tuning, mode, clef);
   downloadBlob(pdfFilename(score.title), blob);
 }

@@ -11,12 +11,13 @@ import {
   type NextChordSuggestion,
 } from '../utils/harmonicAnalysis';
 import type { KeyMode } from '../utils/keys';
+import type { Instrument } from '../utils/notes';
 import { notesForChord, voicePitchClasses, type NeckZoneChoice } from '../utils/engine';
-import { playChord, playProgression, stopAll } from '../utils/audio';
+import { playChord, playProgression, playSequence, stopAll } from '../utils/audio';
+import { BASS_FEELS, bassArpeggioNotes, bassFeelBeats, defaultFeelFor, type BassFeel } from '../utils/bassPlayback';
 import { progressionPlaybackKey } from '../utils/playbackKey';
 import {
   SUGGESTION_PREVIEW_COUNT,
-  buildPreviewSteps,
   clampVoicingIndex,
   frettedNotesForShape,
   listNeckVoicings,
@@ -31,6 +32,7 @@ import {
 
 interface Props {
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
   keyTonic: string;
@@ -59,6 +61,7 @@ function notesForSymbol(symbol: string, shape: ReturnType<typeof listNeckVoicing
 
 export function Progressions({
   tuning,
+  instrument = 'guitar',
   leftHanded,
   numFrets,
   keyTonic,
@@ -84,6 +87,12 @@ export function Progressions({
   const [voicingIndexes, setVoicingIndexes] = useState<(number | null)[]>([]);
   const [suggestionVoicing, setSuggestionVoicing] = useState<Record<string, number>>({});
   const [previewing, setPreviewing] = useState<string | null>(null);
+  const [feel, setFeel] = useState<BassFeel>(() => defaultFeelFor(instrument));
+  const [trackedInstrument, setTrackedInstrument] = useState(instrument);
+  if (trackedInstrument !== instrument) {
+    setTrackedInstrument(instrument);
+    setFeel(defaultFeelFor(instrument));
+  }
 
   const chords = useMemo(
     () => resolveMixedProgression(progression, keyTonic, keyMode),
@@ -143,13 +152,13 @@ export function Progressions({
   }
 
   const progressionShapes = useMemo(
-    () => resolveProgressionShapes(chords, tuning, numFrets, neck, voicingIndexes),
-    [chords, tuning, numFrets, neck, voicingIndexes],
+    () => resolveProgressionShapes(chords, tuning, numFrets, neck, voicingIndexes, instrument),
+    [chords, tuning, numFrets, neck, voicingIndexes, instrument],
   );
 
   useEffect(() => () => stopAll(), []);
 
-  const playbackSettings = progressionPlaybackKey({ keyTonic, keyMode, neck, tuning, progression });
+  const playbackSettings = progressionPlaybackKey({ keyTonic, keyMode, neck, tuning, progression, feel });
   const [trackedPlayback, setTrackedPlayback] = useState(playbackSettings);
   const isPlayingRef = useRef(isPlaying);
   useEffect(() => {
@@ -178,8 +187,24 @@ export function Progressions({
     [chords, progressionShapes, tuning],
   );
 
+  const playNotes = (notes: string[]) => {
+    if (instrument === 'bass' && feel !== 'strum') void playSequence(bassArpeggioNotes(notes), 0.24);
+    else void playChord(notes);
+  };
+
+  const stepsFromNotes = (noteLists: string[][], symbols: string[], beatsPerChord: number) =>
+    noteLists.map((notes, i) => {
+      const beats = instrument === 'bass' ? bassFeelBeats(notes, symbols[i] ?? '', feel, beatsPerChord) : [];
+      return beats.length ? { notes, beats } : { notes };
+    });
+
   const play = async () => {
-    const steps = buildPreviewSteps(progressionNoteLists, null);
+    const filled = chords.filter(Boolean);
+    const steps = stepsFromNotes(
+      progressionNoteLists.filter((notes) => notes.length > 0),
+      filled,
+      4,
+    );
     if (!steps.length) return;
     setPreviewing(null);
     setIsPlaying(true);
@@ -266,7 +291,7 @@ export function Progressions({
   const stepProgressionVoicing = (index: number, delta: number) => {
     const symbol = chords[index];
     if (!symbol) return;
-    const pool = listNeckVoicings(symbol, tuning, numFrets);
+    const pool = listNeckVoicings(symbol, tuning, numFrets, instrument);
     if (!pool.length) return;
     const current =
       voicingIndexes[index] != null
@@ -287,18 +312,18 @@ export function Progressions({
     const nextShape = pool[next];
     if (nextShape) {
       stopAll();
-      void playChord(notesForSymbol(symbol, nextShape, tuning));
+      playNotes(notesForSymbol(symbol, nextShape, tuning));
     }
   };
 
   const suggestionShape = (s: NextChordSuggestion) => {
-    const pool = listNeckVoicings(s.symbol, tuning, numFrets);
+    const pool = listNeckVoicings(s.symbol, tuning, numFrets, instrument);
     const idx = clampVoicingIndex(suggestionVoicing[s.symbol] ?? 0, pool.length || 1);
     return { pool, idx, shape: pool[idx] ?? null };
   };
 
   const stepSuggestionVoicing = (symbol: string, delta: number) => {
-    const pool = listNeckVoicings(symbol, tuning, numFrets);
+    const pool = listNeckVoicings(symbol, tuning, numFrets, instrument);
     if (!pool.length) return;
     const current = clampVoicingIndex(suggestionVoicing[symbol] ?? 0, pool.length);
     const next = clampVoicingIndex(current + delta, pool.length);
@@ -309,14 +334,19 @@ export function Progressions({
     const nextShape = pool[next];
     if (nextShape) {
       stopAll();
-      void playChord(notesForSymbol(symbol, nextShape, tuning));
+      playNotes(notesForSymbol(symbol, nextShape, tuning));
     }
   };
 
   const previewSuggestion = async (s: NextChordSuggestion) => {
     const { shape } = suggestionShape(s);
     const previewNotes = notesForSymbol(s.symbol, shape, tuning);
-    const steps = buildPreviewSteps(progressionNoteLists, previewNotes);
+    const filled = chords.filter(Boolean);
+    const steps = stepsFromNotes(
+      [...progressionNoteLists.filter((notes) => notes.length > 0), previewNotes].filter((notes) => notes.length > 0),
+      [...filled, s.symbol],
+      2,
+    );
     if (!steps.length) return;
     setPreviewing(s.symbol);
     setIsPlaying(true);
@@ -350,6 +380,23 @@ export function Progressions({
             Progression
           </div>
           <div className="toolbar">
+            {instrument === 'bass' && (
+              <label className="field-inline">
+                Feel
+                <select
+                  value={feel}
+                  onChange={(e) => setFeel(e.target.value as BassFeel)}
+                  className="control"
+                  aria-label="Bass playback feel"
+                >
+                  {BASS_FEELS.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {isPlaying ? (
               <button type="button" onClick={stop} className="btn btn-danger btn-sm">
                 ■ Stop
@@ -702,6 +749,7 @@ export function Progressions({
         <ChordView
           chordSymbol={boardChord}
           tuning={tuning}
+          instrument={instrument}
           leftHanded={leftHanded}
           numFrets={numFrets}
           overrideShape={overrideShape}

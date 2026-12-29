@@ -50,14 +50,14 @@ async function parseBytes(bytes: Uint8Array, options: ImportOptions): Promise<Sc
   if (isZip(bytes) || name.endsWith('.mxl')) {
     if (!isZip(bytes)) fail('Compressed MusicXML archive is unreadable.');
     const xml = await unpackMxl(bytes);
-    return parseMusicXml(xml);
+    return parseMusicXml(xml, options.tuning.length);
   }
   if (looksLikeBinary(bytes) && !name.endsWith('.txt') && !name.endsWith('.xml') && !name.endsWith('.musicxml')) {
     fail('This file is not MusicXML, MIDI, or ASCII tab.');
   }
   const text = decodeText(bytes);
   if (looksLikeXml(text) || name.endsWith('.xml') || name.endsWith('.musicxml')) {
-    return parseMusicXml(text);
+    return parseMusicXml(text, options.tuning.length);
   }
   if (looksLikeAsciiTab(text) || name.endsWith('.txt') || name.endsWith('.tab')) {
     return parseAsciiTab(text, options.tuning);

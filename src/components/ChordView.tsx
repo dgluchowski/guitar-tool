@@ -10,13 +10,15 @@ import {
   type VoicingStyle,
 } from '../utils/engine';
 import { chordMarkerState, type ChordMarkerMode } from '../utils/catalog';
-import { noteAtFret, prefersFlatKey, spellChordSymbol, spellPitchClass, tuningUsesFlats } from '../utils/notes';
+import { noteAtFret, prefersFlatKey, spellChordSymbol, spellPitchClass, tuningUsesFlats, type Instrument } from '../utils/notes';
 import { colorForDegree } from '../utils/colors';
-import { playChord, stopAll } from '../utils/audio';
+import { playChord, playSequence, stopAll } from '../utils/audio';
+import { bassArpeggioNotes } from '../utils/bassPlayback';
 
 interface Props {
   chordSymbol: string;
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
   /**
@@ -94,6 +96,7 @@ function inversionBadge(name: InversionName): string {
 export function ChordView({
   chordSymbol,
   tuning,
+  instrument = 'guitar',
   leftHanded,
   numFrets,
   overrideShape = null,
@@ -119,8 +122,8 @@ export function ChordView({
   const flats = prefersFlatKey(noteSet.root) || tuningUsesFlats(tuning);
   const spell = (pc: string) => spellPitchClass(pc, flats);
   const buckets = useMemo(
-    () => findChordShapesByPosition(chordSymbol, tuning, { maxFrets: numFrets, voicingStyle, stringGroup }),
-    [chordSymbol, tuning, numFrets, voicingStyle, stringGroup],
+    () => findChordShapesByPosition(chordSymbol, tuning, { maxFrets: numFrets, voicingStyle, stringGroup, instrument }),
+    [chordSymbol, tuning, numFrets, voicingStyle, stringGroup, instrument],
   );
 
   const zoneOk = zoneId === 'all' || buckets.some((b) => b.zone.id === zoneId);
@@ -190,11 +193,15 @@ export function ChordView({
     // Cut any current playback so rapid presses don't stack.
     stopAll();
     if (!boardShape) {
-      playChord(voicePitchClasses(noteSet.pitches.map((p) => p.pc)));
+      const stacked = voicePitchClasses(noteSet.pitches.map((p) => p.pc), instrument === 'bass' ? 1 : 3);
+      if (instrument === 'bass') void playSequence(bassArpeggioNotes(stacked), 0.28);
+      else playChord(stacked);
       return;
     }
     // Play the actual fretted notes (with their real octaves) of the shape on the board.
-    playChord(frettedNotes(boardShape, tuning));
+    const notes = frettedNotes(boardShape, tuning);
+    if (instrument === 'bass') void playSequence(bassArpeggioNotes(notes), 0.28);
+    else playChord(notes);
   };
 
   if (!noteSet.pitches.length) {
@@ -237,6 +244,7 @@ export function ChordView({
       <div className="panel">
         <Fretboard
           tuning={tuning}
+          instrument={instrument}
           numFrets={numFrets}
           fretRange={[0, numFrets]}
           leftHanded={leftHanded}

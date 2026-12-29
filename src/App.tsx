@@ -3,7 +3,7 @@ import { GitHubLink, ManualLinkField, UpdateBanner } from './components/ShellChr
 import TuningSelector from './components/TuningSelector';
 import { ViewErrorBoundary } from './components/ViewErrorBoundary';
 import { canonicalRoot, splitChordSymbol } from './utils/catalog';
-import { stopAll } from './utils/audio';
+import { setPlaybackInstrument, stopAll } from './utils/audio';
 import { readStorage, writeStorage } from './utils/storage';
 import { THEME_STORAGE_KEY, isDarkPreference, themeAfterToggle } from './utils/theme';
 
@@ -16,6 +16,7 @@ const Practice = lazy(() => import('./components/Practice'));
 const Translator = lazy(() => import('./components/Translator'));
 import { FRET_COUNTS, applyProgressionQuery, bootAppState, encodeState, mergeHashState } from './utils/appState';
 import type { AppState, View } from './utils/appState';
+import { defaultTuningFor, inferInstrument, instrumentAfterTuning, instrumentSummary, type Instrument } from './utils/notes';
 import { reduceManualLink } from './utils/shell';
 const TABS: { id: View; label: string }[] = [
   { id: 'explore', label: 'Explore' },
@@ -63,6 +64,10 @@ export default function App() {
   useEffect(() => {
     stopAll();
   }, [state.view]);
+
+  useEffect(() => {
+    setPlaybackInstrument(state.instrument);
+  }, [state.instrument]);
 
   useEffect(() => {
     const onUpdate = () => setUpdateReady(true);
@@ -132,7 +137,7 @@ export default function App() {
             <img src="app-icon.svg" alt="" className="brand-mark" />
             <div>
               <h1>Guitar Tool</h1>
-              <p>Chords, scales, voicings &amp; progressions for any tuning.</p>
+              <p>Chords, scales, voicings &amp; progressions for guitar and bass.</p>
             </div>
           </div>
           <div className="header-actions">
@@ -160,10 +165,15 @@ export default function App() {
           </div>
         </header>
 
-        <details className="panel mb options-panel">
-          <summary className="options-summary">Tuning &amp; display</summary>
+        <details className="panel mb options-panel instrument-panel">
+          <summary className="options-summary instrument-summary">
+            <span className="instrument-summary-label">Instrument, strings &amp; tuning</span>
+            <span className="instrument-pill" data-testid="instrument-summary">
+              {instrumentSummary(state.instrument, state.tuning)}
+            </span>
+          </summary>
           <div className="stack-sm options-body">
-            <div className="toolbar">
+            <div className="toolbar instrument-display">
               <label className="field-inline">
                 Frets
                 <select
@@ -190,8 +200,14 @@ export default function App() {
               </button>
             </div>
             <TuningSelector
+              instrument={state.instrument}
+              onInstrumentChange={(instrument: Instrument) => {
+                if (instrument === state.instrument) return;
+                const preset = defaultTuningFor(instrument);
+                update({ instrument, tuning: [...preset.strings], custom: false });
+              }}
               tuning={state.tuning}
-              onChange={(tuning) => update({ tuning })}
+              onChange={(tuning) => update({ tuning, instrument: instrumentAfterTuning(tuning, state.instrument) })}
               custom={state.custom}
               onCustomChange={(custom) => update({ custom })}
             />
@@ -222,6 +238,7 @@ export default function App() {
             quality={state.quality}
             scaleType={state.scaleType}
             tuning={state.tuning}
+            instrument={state.instrument}
             leftHanded={state.leftHanded}
             numFrets={state.numFrets}
             onChange={update}
@@ -233,6 +250,7 @@ export default function App() {
             root={state.root}
             quality={state.quality}
             tuning={state.tuning}
+            instrument={state.instrument}
             leftHanded={state.leftHanded}
             numFrets={state.numFrets}
             keyTonic={state.keyTonic}
@@ -245,13 +263,16 @@ export default function App() {
         {state.view === 'genres' && (
           <Genres
             tuning={state.tuning}
+            instrument={state.instrument}
             leftHanded={state.leftHanded}
             numFrets={state.numFrets}
             genreId={state.genreId}
             lessonId={state.lessonId}
             onGenreChange={(genreId) => update({ genreId })}
             onLessonChange={(lessonId) => update({ lessonId })}
-            onUseTuning={(strings) => update({ tuning: strings, custom: false })}
+            onUseTuning={(strings) =>
+              update({ tuning: strings, custom: false, instrument: inferInstrument(strings, state.instrument) })
+            }
             onOpenChord={(symbol) => {
               const { root, quality } = splitChordSymbol(symbol);
               update({ view: 'explore', mode: 'chord', root, quality });
@@ -273,6 +294,7 @@ export default function App() {
         {state.view === 'practice' && (
           <Practice
             tuning={state.tuning}
+            instrument={state.instrument}
             leftHanded={state.leftHanded}
             numFrets={state.numFrets}
             tool={state.practiceTool}
@@ -280,11 +302,14 @@ export default function App() {
           />
         )}
 
-        {state.view === 'translator' && <Translator tuning={state.tuning} numFrets={state.numFrets} />}
+        {state.view === 'translator' && (
+          <Translator tuning={state.tuning} numFrets={state.numFrets} instrument={state.instrument} />
+        )}
 
         {state.view === 'progressions' && (
           <Progressions
             tuning={state.tuning}
+            instrument={state.instrument}
             leftHanded={state.leftHanded}
             numFrets={state.numFrets}
             keyTonic={state.keyTonic}
@@ -301,8 +326,8 @@ export default function App() {
         </main>
 
         <footer className="app-footer">
-          <GitHubLink variant="footer" /> guitar learning tool · audio is generated locally · share this page's URL to
-          share your view.
+          <GitHubLink variant="footer" /> guitar and bass learning tool · audio is generated locally · share this page's
+          URL to share your view.
         </footer>
       </div>
     </div>

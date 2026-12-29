@@ -5,6 +5,7 @@ import IdentifyView from './IdentifyView';
 import { CHORD_QUALITIES, ROOTS, rootOptionLabel, SCALE_TYPES } from '../utils/catalog';
 import { stopAll } from '../utils/audio';
 import type { SelectionMode } from '../utils/appState';
+import type { Instrument } from '../utils/notes';
 
 interface Props {
   mode: SelectionMode;
@@ -12,12 +13,13 @@ interface Props {
   quality: string;
   scaleType: string;
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
   onChange: (patch: { mode?: SelectionMode; root?: string; quality?: string; scaleType?: string }) => void;
 }
 
-export function Explore({ mode, root, quality, scaleType, tuning, leftHanded, numFrets, onChange }: Props) {
+export function Explore({ mode, root, quality, scaleType, tuning, instrument = 'guitar', leftHanded, numFrets, onChange }: Props) {
   // Changing the selected chord/scale should silence anything still ringing.
   useEffect(() => {
     stopAll();
@@ -77,12 +79,13 @@ export function Explore({ mode, root, quality, scaleType, tuning, leftHanded, nu
       </div>
 
       {mode === 'chord' ? (
-        <ChordView chordSymbol={`${root}${quality}`} tuning={tuning} leftHanded={leftHanded} numFrets={numFrets} />
+        <ChordView chordSymbol={`${root}${quality}`} tuning={tuning} instrument={instrument} leftHanded={leftHanded} numFrets={numFrets} />
       ) : mode === 'scale' ? (
-        <ScaleView root={root} scaleType={scaleType} tuning={tuning} leftHanded={leftHanded} numFrets={numFrets} />
+        <ScaleView root={root} scaleType={scaleType} tuning={tuning} instrument={instrument} leftHanded={leftHanded} numFrets={numFrets} />
       ) : (
         <IdentifyView
           tuning={tuning}
+          instrument={instrument}
           leftHanded={leftHanded}
           numFrets={numFrets}
           onOpenChord={(nextRoot, nextQuality) => onChange({ mode: 'chord', root: nextRoot, quality: nextQuality })}

@@ -3,9 +3,9 @@ import ChordView from './ChordView';
 import { ROOTS, CHORD_QUALITIES, rootOptionLabel, splitChordSymbol } from '../utils/catalog';
 import { diatonicChords, type KeyMode } from '../utils/keys';
 import { notesForDictionaryPlayback, showDictionaryStop } from '../utils/dictionaryPlayback';
-import { playChord, stopAll } from '../utils/audio';
+import { playChord, playSequence, stopAll } from '../utils/audio';
 import { Note } from 'tonal';
-import { prefersFlatKey, spellKeyRoot, spellPitchClass } from '../utils/notes';
+import { prefersFlatKey, spellKeyRoot, spellPitchClass, type Instrument } from '../utils/notes';
 
 /** Same spelling as the tonic chord in the list. C# stays sharp; A# reads Bb. */
 function headingRoot(keyTonic: string, tonicSymbol: string | undefined): string {
@@ -19,6 +19,7 @@ interface Props {
   root: string;
   quality: string;
   tuning: string[];
+  instrument?: Instrument;
   leftHanded: boolean;
   numFrets: number;
   keyTonic: string;
@@ -31,6 +32,7 @@ export function Dictionary({
   root,
   quality,
   tuning,
+  instrument = 'guitar',
   leftHanded,
   numFrets,
   keyTonic,
@@ -52,12 +54,13 @@ export function Dictionary({
 
   const select = (symbol: string) => {
     onSelectChord(symbol);
-    const notes = notesForDictionaryPlayback(symbol, tuning);
+    const notes = notesForDictionaryPlayback(symbol, tuning, instrument);
     if (!notes.length) return;
     // "One at a time" cuts the previous chord; otherwise chords layer so you can
     // hear how they sound together.
     if (oneAtATime) stopAll();
-    void playChord(notes);
+    if (instrument === 'bass') void playSequence(notes, 0.28);
+    else void playChord(notes);
   };
 
   return (
@@ -176,7 +179,7 @@ export function Dictionary({
         </div>
       )}
 
-      <ChordView chordSymbol={currentSymbol} tuning={tuning} leftHanded={leftHanded} numFrets={numFrets} />
+      <ChordView chordSymbol={currentSymbol} tuning={tuning} instrument={instrument} leftHanded={leftHanded} numFrets={numFrets} />
     </div>
   );
 }
