@@ -1,13 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import bank from '../../public/samples/bank.json';
 import {
+  GUITAR_BASS_GAIN,
   GUITAR_CAB_MAKEUP,
+  GUITAR_SAMPLE_MATCH_SCALE,
   GUITAR_TONE_GAINS,
   createGuitarEngine,
   guitarBankForTone,
+  guitarBufferRms,
+  guitarMakeReferencePluck,
   guitarMidiFromHz,
   guitarSampleCacheView,
   guitarSamplePitchRatio,
+  renderGuitarToneOffline,
   resetGuitarSampleCache,
   selectGuitarSampleZone,
 } from './guitarEngine';
@@ -65,14 +71,66 @@ describe('sample-bank mapping', () => {
 });
 
 describe('tone preset gains', () => {
-  it('keeps the tabkit loudness-matched output and cab makeup gains', () => {
-    expect(GUITAR_TONE_GAINS).toEqual({ nylon: 0.55, clean: 0.94, crunch: 0.64 });
-    expect(GUITAR_CAB_MAKEUP).toEqual({ nylon: 1, clean: 2.18, crunch: 1.71 });
+  it('keeps sampled Nylon, Clean, and Crunch within 1.5 dB at sampled drive', () => {
+    expect(GUITAR_TONE_GAINS).toEqual({ nylon: 0.65, clean: 1.42, crunch: 1.08 });
+    expect(GUITAR_CAB_MAKEUP).toEqual({ nylon: 1, clean: 1.12, crunch: 1.08 });
+    expect(GUITAR_BASS_GAIN).toBe(2.36);
     expect(guitarBankForTone('nylon')).toBe('nylon');
     expect(guitarBankForTone('clean')).toBe('electric');
     expect(guitarBankForTone('crunch')).toBe('electric');
+
+    const cab = readWavMono(new URL('../../public/samples/ir/cab.wav', import.meta.url));
+    const room = readWavMono(new URL('../../public/samples/ir/room.wav', import.meta.url));
+    const hot = guitarMakeReferencePluck(cab.rate, 164.81, 0.55);
+    const quiet = new Float32Array(hot.length);
+    for (let index = 0; index < hot.length; index += 1) quiet[index] = hot[index] * GUITAR_SAMPLE_MATCH_SCALE;
+    const impulses = { cab: cab.samples, room: room.samples };
+    const rms: Record<string, number> = {};
+    for (const tone of ['nylon', 'clean', 'crunch'] as const) {
+      const rendered = renderGuitarToneOffline(quiet, cab.rate, tone, impulses);
+      rms[tone] = guitarBufferRms(rendered, cab.rate, 0.02, 0.38);
+      expect(rms[tone]).toBeGreaterThan(0.01);
+      let peak = 0;
+      for (let index = 0; index < rendered.length; index += 1) peak = Math.max(peak, Math.abs(rendered[index]));
+      expect(peak).toBeLessThan(0.891);
+    }
+    for (const tone of ['clean', 'crunch'] as const) {
+      const delta = 20 * Math.log10(rms[tone] / rms.nylon);
+      expect(Math.abs(delta), `${tone} vs nylon ${delta.toFixed(2)} dB`).toBeLessThanOrEqual(1.5);
+    }
+    const crunchVsClean = 20 * Math.log10(rms.crunch / rms.clean);
+    expect(Math.abs(crunchVsClean)).toBeLessThanOrEqual(1.5);
   });
 });
+
+function readWavMono(url: URL) {
+  const bytes = readFileSync(url);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const channels = view.getUint16(22, true);
+  const rate = view.getUint32(24, true);
+  const bits = view.getUint16(34, true);
+  let offset = 12;
+  while (offset + 8 <= bytes.length) {
+    const id = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+    const size = view.getUint32(offset + 4, true);
+    if (id === 'data') {
+      const dataOffset = offset + 8;
+      const count = Math.floor(size / (bits / 8) / channels);
+      const samples = new Float32Array(count);
+      for (let index = 0; index < count; index += 1) {
+        let sum = 0;
+        for (let channel = 0; channel < channels; channel += 1) {
+          const at = dataOffset + (index * channels + channel) * (bits / 8);
+          sum += bits === 16 ? view.getInt16(at, true) / 32768 : 0;
+        }
+        samples[index] = sum / channels;
+      }
+      return { samples, rate };
+    }
+    offset += 8 + size + (size % 2);
+  }
+  throw new Error(`missing data chunk in ${url.pathname}`);
+}
 
 describe('voice limiting', () => {
   it('caps overlapping voices at the engine limit', () => {

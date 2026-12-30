@@ -27,25 +27,33 @@ export const GUITAR_TONE_LABELS: Record<GuitarToneId, string> = {
   clean: "Clean Electric",
   crunch: "Crunch Electric",
 };
+/* Tabkit matched these stages on a hot synthetic pluck. Sampled voices arrive
+   about 16 dB quieter, so the electric compressor barely moves and the old cab
+   makeup left Clean/Crunch far above Nylon. These values are fitted to the
+   sampled chord and Original riff instead. */
 export const GUITAR_TONE_GAINS: Record<GuitarToneId, number> = {
-  nylon: 0.55,
-  clean: 0.94,
-  crunch: 0.64,
+  nylon: 0.65,
+  clean: 1.42,
+  crunch: 1.08,
 };
 export const GUITAR_CAB_MAKEUP: Record<GuitarToneId, number> = {
   nylon: 1,
-  clean: 2.18,
-  crunch: 1.71,
+  clean: 1.12,
+  crunch: 1.08,
 };
+export const GUITAR_BASS_GAIN = 2.36;
 const GUITAR_OFFLINE_TRIM = {
   nylon: 1,
-  clean: 1.176,
-  crunch: 1,
+  clean: 1.85,
+  crunch: 1.19,
 };
+export const GUITAR_SAMPLE_MATCH_SCALE = 0.16;
 export const GUITAR_GLUE = {
-  clean: { threshold: -16, ratio: 3.1 },
-  crunch: { threshold: -14, ratio: 2.6 },
+  nylon: { threshold: -24, ratio: 3.0 },
+  clean: { threshold: -34, ratio: 7.0 },
+  crunch: { threshold: -28, ratio: 4.4 },
 };
+export const GUITAR_NYLON_GLUE_MAKEUP = 1.72;
 
 const GUITAR_NYLON_ZONE_MIDI = [40, 43, 45, 48, 50, 52, 55, 58, 61, 64, 67, 69, 72, 75, 78, 81, 83, 84];
 const GUITAR_ELECTRIC_ZONE_MIDI = [40, 45, 48, 52, 55, 59, 64, 67, 71, 74, 77, 80, 82, 85];
@@ -348,7 +356,18 @@ export function preloadGuitarSamples(options?: { context?: BaseAudioContext; bas
     }
     return Promise.all(jobs.map((job: Promise<unknown>) => job.catch(() => null)));
   }).then(() => {
-    for (const bank of pending) guitarSampleCache.loaded[bank] = guitarSampleCache.buffers[bank].length > 0;
+    for (const bank of pending) {
+      guitarSampleCache.buffers[bank].sort((left, right) => {
+        const midi = Number(left.midi) - Number(right.midi);
+        if (midi) return midi;
+        const velocity = String(left.velocity || "").localeCompare(String(right.velocity || ""));
+        if (velocity) return velocity;
+        const rr = (Number(left.rr) || 1) - (Number(right.rr) || 1);
+        if (rr) return rr;
+        return String(left.file || "").localeCompare(String(right.file || ""));
+      });
+      guitarSampleCache.loaded[bank] = guitarSampleCache.buffers[bank].length > 0;
+    }
     if (needsCab) guitarSampleCache.loaded.cab = Boolean(guitarSampleCache.ir.cab);
     if (needsRoom) guitarSampleCache.loaded.room = Boolean(guitarSampleCache.ir.room);
     guitarSampleCache.ready = guitarSampleCache.buffers.nylon.length > 0
@@ -442,7 +461,17 @@ export function createGuitarToneChain(ctx: BaseAudioContext, toneId: unknown): T
       wet.connect(mix);
       tail = mix;
     }
-    tail.connect(output);
+    const nylonGlue = ctx.createDynamicsCompressor();
+    nylonGlue.threshold.value = GUITAR_GLUE.nylon.threshold;
+    nylonGlue.knee.value = 8;
+    nylonGlue.ratio.value = GUITAR_GLUE.nylon.ratio;
+    nylonGlue.attack.value = 0.008;
+    nylonGlue.release.value = 0.14;
+    const nylonMakeup = ctx.createGain();
+    nylonMakeup.gain.value = GUITAR_NYLON_GLUE_MAKEUP;
+    tail.connect(nylonGlue);
+    nylonGlue.connect(nylonMakeup);
+    nylonMakeup.connect(output);
   } else {
     const hpf = ctx.createBiquadFilter();
     hpf.type = "highpass";
@@ -923,7 +952,15 @@ export function guitarSampleVoice(ctx: BaseAudioContext, destination: AudioNode,
     ? Math.min(duration, color === "damped" ? 0.09 : 0.07)
     : duration;
   const end = time + hold + ring;
-  gain.gain.setValueAtTime(Math.max(0.0002, peak), time + hold);
+  let holdPeak = Math.max(0.0002, peak);
+  if (bank === "nylon" && color === "pluck" && hold > 0.8) {
+    // Nylon samples decay faster than the electric bank, so long chord holds
+    // lose loudness even when short riff notes still match.
+    holdPeak = Math.max(0.0002, peak * (1 + Math.min(1.35, hold * 0.72)));
+    gain.gain.linearRampToValueAtTime(holdPeak, time + hold);
+  } else {
+    gain.gain.setValueAtTime(holdPeak, time + hold);
+  }
   gain.gain.exponentialRampToValueAtTime(0.0001, end);
   source.connect(filter);
   filter.connect(gain);
@@ -947,7 +984,7 @@ export function guitarSampleVoice(ctx: BaseAudioContext, destination: AudioNode,
     choke(when: number) {
       const at = Math.max(0, Number(when) || 0);
       const current = guitarVoiceGainAt({
-        peak: Math.max(0.0002, peak),
+        peak: holdPeak,
         start: time,
         startLevel: 0.0001,
         attackEnd: time + attack,
@@ -1062,7 +1099,7 @@ function createBassToneChain(ctx: BaseAudioContext): ToneChain {
   limiter.ratio.value = 12;
   limiter.attack.value = 0.003;
   limiter.release.value = GUITAR_LIMITER_RELEASE;
-  output.gain.value = 0.86;
+  output.gain.value = GUITAR_BASS_GAIN;
   const hpf = ctx.createBiquadFilter();
   hpf.type = "highpass";
   hpf.frequency.value = 28;
@@ -1070,11 +1107,11 @@ function createBassToneChain(ctx: BaseAudioContext): ToneChain {
   const body = ctx.createBiquadFilter();
   body.type = "lowshelf";
   body.frequency.value = 90;
-  body.gain.value = 2.4;
+  body.gain.value = 1.1;
   const presence = ctx.createBiquadFilter();
   presence.type = "peaking";
   presence.frequency.value = 780;
-  presence.gain.value = 1.4;
+  presence.gain.value = 0.6;
   presence.Q.value = 0.9;
   const lpf = ctx.createBiquadFilter();
   lpf.type = "lowpass";
@@ -1406,6 +1443,10 @@ export function renderGuitarToneOffline(samples: Float32Array, sampleRate: numbe
       for (let index = 0; index < cursor.length; index += 1) mix[index] = cursor[index] * 0.9 + wet[index] * 0.12;
       cursor = mix;
     }
+    cursor = guitarOfflineCompress(cursor, rate, GUITAR_GLUE.nylon.threshold, GUITAR_GLUE.nylon.ratio, 0.008, 0.14);
+    const nylonBoosted = new Float32Array(cursor.length);
+    for (let index = 0; index < cursor.length; index += 1) nylonBoosted[index] = cursor[index] * GUITAR_NYLON_GLUE_MAKEUP;
+    cursor = nylonBoosted;
   } else {
     cursor = guitarOfflineFilter(cursor, rate, "highpass", tone === "crunch" ? 95 : 90, 0.7, 0);
     if (tone === "clean") cursor = guitarOfflineCompress(cursor, rate, -18, 2.4, 0.008, 0.12);
@@ -1468,6 +1509,9 @@ export const TabkitGuitarEngine = {
   labels: GUITAR_TONE_LABELS,
   gains: GUITAR_TONE_GAINS,
   cabMakeup: GUITAR_CAB_MAKEUP,
+  bassGain: GUITAR_BASS_GAIN,
+  nylonGlueMakeup: GUITAR_NYLON_GLUE_MAKEUP,
+  sampleMatchScale: GUITAR_SAMPLE_MATCH_SCALE,
   glue: GUITAR_GLUE,
   detectTonePreset: detectGuitarTonePreset,
   selectSampleZone: selectGuitarSampleZone,

@@ -102,7 +102,7 @@ describe('tuner pitch and mic errors', () => {
     expect(matched.message).toBe('In tune ✓');
 
     const tritone = pitchStatus(noteToFrequency('A#2')!, e2)!;
-    expect(Math.abs(tritone.rawSemis)).toBeGreaterThanOrEqual(6);
+    expect(Math.abs(tritone.rawSemis)).toBeGreaterThanOrEqual(6 - 1e-9);
     expect(tritone.inTune).toBe(false);
     expect(tritone.message).toContain('too high');
 

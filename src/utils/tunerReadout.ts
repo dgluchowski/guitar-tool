@@ -23,7 +23,7 @@ export function pitchStatus(freq: number, targetFreq: number): PitchStatus | nul
   const rawSemis = 12 * Math.log2(freq / targetFreq);
   const cents = Math.round(rawSemis * 100);
   const offScale = Math.abs(cents) > METER_CENTS;
-  const octaveOff = Math.abs(rawSemis) >= 6;
+  const octaveOff = Math.abs(rawSemis) >= 6 - 1e-9;
   const inTune = !octaveOff && Math.abs(cents) <= IN_TUNE_CENTS;
   return {
     cents,
@@ -37,7 +37,7 @@ export function pitchStatus(freq: number, targetFreq: number): PitchStatus | nul
 
 function pitchMessage(rawSemis: number, cents: number, inTune: boolean, offScale: boolean): string {
   if (inTune) return 'In tune ✓';
-  if (Math.abs(rawSemis) >= 6) {
+  if (Math.abs(rawSemis) >= 6 - 1e-9) {
     const direction = rawSemis < 0 ? 'Tune up ↑' : 'Tune down ↓';
     const nearest = Math.round(rawSemis / 12);
     const nearOctave = Math.abs(nearest) >= 1 && Math.abs(rawSemis - nearest * 12) <= 1;
