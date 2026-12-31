@@ -14,6 +14,7 @@ import type { KeyMode } from '../utils/keys';
 import type { Instrument } from '../utils/notes';
 import { notesForChord, voicePitchClasses, type NeckZoneChoice } from '../utils/engine';
 import { playChord, playProgression, playSequence, stopAll } from '../utils/audio';
+import ToneSelect from './ToneSelect';
 import { BASS_FEELS, bassArpeggioNotes, bassFeelBeats, defaultFeelFor, type BassFeel } from '../utils/bassPlayback';
 import { progressionPlaybackKey } from '../utils/playbackKey';
 import {
@@ -411,6 +412,7 @@ export function Progressions({
                 ▶ Play
               </button>
             )}
+            <ToneSelect hidden={instrument === 'bass'} />
           </div>
         </div>
 

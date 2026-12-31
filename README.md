@@ -2,7 +2,7 @@
 
 **[Try it live →](https://dgluchowski.github.io/guitar-tool/)**
 
-Guitar Tool is a free guitar learning app that runs entirely in the browser. It draws chords, scales, and voicings on a fretboard for standard and alternate tunings, plays them with audio generated on your device, and includes a tuner, a note trainer, and ear-training quizzes. No account and no uploads.
+Guitar Tool is a free guitar learning app that runs entirely in the browser. It draws chords, scales, and voicings on a fretboard for standard and alternate tunings, plays them with sampled guitar and bass audio on your device, and includes a tuner, a note trainer, and ear-training quizzes. No account and no uploads.
 
 ![Guitar Tool in dark mode showing a C major chord on the fretboard, with Tuning & display collapsed in the top bar](docs/screenshot.png)
 
@@ -28,7 +28,8 @@ Guitar Tool is a free guitar learning app that runs entirely in the browser. It 
 - [Vite](https://vite.dev/) 8
 - [Tailwind CSS](https://tailwindcss.com/) 4
 - [Tonal](https://github.com/tonaljs/tonal) for chords, scales, and note spelling
-- [Tone.js](https://tonejs.github.io/) for playback
+- Sampled guitar playback with Nylon, Clean Electric, and Crunch Electric tones, plus a CC0 bass bank
+- [Tone.js](https://tonejs.github.io/) for the metronome click and as a bass fallback
 - [pitchy](https://github.com/ianprime0509/pitchy) for microphone pitch detection
 - [vite-plugin-pwa](https://vite-pwa-org.netlify.app/) for the installable offline shell
 - [Vitest](https://vitest.dev/) and ESLint
@@ -65,10 +66,14 @@ src/
   hooks/            microphone pitch hook
   data/             genre learning paths (genres.json)
   utils/            note and chord logic, playback, tuning helpers, ear-training questions, URL state
-public/             favicon and PWA icons
+public/             favicon, PWA icons, and bundled CC0 guitar/bass samples
 scripts/            icon generator
 .github/workflows/  test, build, and GitHub Pages deploy
 ```
+
+## Audio credits
+
+Guitar playback uses FreePats Spanish classical guitar and FreePats Electric Guitar FSBS (clean) recordings, both dedicated to the public domain under CC0 1.0. Bass playback uses FreePats Finger Bass YR, also CC0 1.0. See [public/samples/CREDITS.md](public/samples/CREDITS.md).
 
 ## License
 

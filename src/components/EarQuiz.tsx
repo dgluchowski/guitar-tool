@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { EarQuestion } from '../utils/earExercises';
 import { playChord, playSequence, stopAll } from '../utils/audio';
+import ToneSelect from './ToneSelect';
 import { earQuizShortcut, playButtonLabel } from '../utils/earQuiz';
 import { isTypingTarget } from '../utils/keyboard';
 import { readStoredNumber, writeStorage } from '../utils/storage';
@@ -98,6 +99,7 @@ export function EarQuiz({ make, storageKey }: Props) {
           <button type="button" onClick={() => playQuestion(question)} className="btn btn-primary">
             {playButtonLabel(played)}
           </button>
+          <ToneSelect />
           {question.tonic && (
             <button type="button" onClick={playTonic} className="btn">
               ▶ Play tonic ({question.tonic})

@@ -4,6 +4,7 @@ import { ROOTS, CHORD_QUALITIES, rootOptionLabel, splitChordSymbol } from '../ut
 import { diatonicChords, type KeyMode } from '../utils/keys';
 import { notesForDictionaryPlayback, showDictionaryStop } from '../utils/dictionaryPlayback';
 import { playChord, playSequence, stopAll } from '../utils/audio';
+import ToneSelect from './ToneSelect';
 import { Note } from 'tonal';
 import { prefersFlatKey, spellKeyRoot, spellPitchClass, type Instrument } from '../utils/notes';
 
@@ -112,6 +113,7 @@ export function Dictionary({
               ■ Stop
             </button>
           )}
+          <ToneSelect hidden={instrument === 'bass'} />
         </div>
       </details>
 

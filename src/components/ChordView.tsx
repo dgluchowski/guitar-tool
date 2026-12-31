@@ -13,6 +13,7 @@ import { chordMarkerState, type ChordMarkerMode } from '../utils/catalog';
 import { noteAtFret, prefersFlatKey, spellChordSymbol, spellPitchClass, tuningUsesFlats, type Instrument } from '../utils/notes';
 import { colorForDegree } from '../utils/colors';
 import { playChord, playSequence, stopAll } from '../utils/audio';
+import ToneSelect from './ToneSelect';
 import { bassArpeggioNotes } from '../utils/bassPlayback';
 
 interface Props {
@@ -216,6 +217,7 @@ export function ChordView({
         <button type="button" onClick={playSelectedShape} className="btn btn-primary">
           ▶ Play
         </button>
+        <ToneSelect hidden={instrument === 'bass'} />
         <button type="button" className="btn" aria-pressed={selected == null && !activeOverride} onClick={showAllTones}>
           All tones
         </button>

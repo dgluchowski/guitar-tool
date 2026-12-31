@@ -1,22 +1,36 @@
 // Tone.js is large (~300kB). Import it lazily on first playback so it lands in
 // its own chunk and never weighs down the initial page load.
 import type * as ToneNS from 'tone';
+import {
+  createGuitarEngine,
+  guitarSampleBaseUrl,
+  preloadGuitarSamples,
+} from '../audio/guitarEngine';
+import { humanizeGuitarNotes } from '../audio/guitarSynth';
+import { currentGuitarTone, onGuitarToneChange } from '../audio/toneStore';
+import type { GuitarNote, SampleBankId } from '../audio/types';
 import { clampTempo } from './tempo';
-import type { Instrument } from './notes';
+import { midiOf, type Instrument } from './notes';
 
 let Tone: typeof ToneNS | null = null;
-let synth: ToneNS.PolySynth | null = null;
 let bassSynth: ToneNS.PolySynth | null = null;
 let click: ToneNS.Synth | null = null;
 let playbackInstrument: Instrument = 'guitar';
+let audioCtx: AudioContext | null = null;
+let guitarEngine: ReturnType<typeof createGuitarEngine> | null = null;
+let toneUnsub: (() => void) | null = null;
 
-/** Guitar vs bass playback. Bass uses a warmer partial set so B0/E1 stay audible. */
+/** Guitar vs bass playback. Bass uses the bundled CC0 bass bank when it loads. */
 export function setPlaybackInstrument(instrument: Instrument): void {
   playbackInstrument = instrument;
+  if (guitarEngine) {
+    guitarEngine.setBank(instrument === 'bass' ? 'bass' : bankForTone());
+    void guitarEngine.preload();
+  }
 }
 
-function activeSynth(): ToneNS.PolySynth {
-  return playbackInstrument === 'bass' ? bassSynth! : synth!;
+function bankForTone(): SampleBankId {
+  return currentGuitarTone() === 'nylon' ? 'nylon' : 'electric';
 }
 
 /**
@@ -36,6 +50,38 @@ export function audioStartMessage(): string {
   return 'Audio could not start. Allow sound for this page, or reload if you are offline.';
 }
 
+function nativeContext(): AudioContext | null {
+  if (audioCtx) return audioCtx;
+  const raw = Tone?.getContext?.().rawContext as AudioContext | undefined;
+  if (raw && typeof raw.createGain === 'function') {
+    audioCtx = raw;
+    return audioCtx;
+  }
+  const Ctor = typeof window !== 'undefined' ? window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext : undefined;
+  if (!Ctor) return null;
+  audioCtx = new Ctor();
+  return audioCtx;
+}
+
+function ensureGuitarEngine(): ReturnType<typeof createGuitarEngine> | null {
+  const ctx = nativeContext();
+  if (!ctx) return null;
+  if (!guitarEngine) {
+    guitarEngine = createGuitarEngine(ctx, {
+      tone: currentGuitarTone(),
+      bank: playbackInstrument === 'bass' ? 'bass' : bankForTone(),
+      baseUrl: guitarSampleBaseUrl(),
+    });
+    toneUnsub?.();
+    toneUnsub = onGuitarToneChange((tone) => {
+      if (!guitarEngine || playbackInstrument === 'bass') return;
+      guitarEngine.setTone(tone);
+      void guitarEngine.preload();
+    });
+  }
+  return guitarEngine;
+}
+
 /** Lazily load + start the audio context (must be called from a user gesture) and build instruments. */
 export async function ensureAudio(): Promise<void> {
   if (!Tone) {
@@ -46,21 +92,20 @@ export async function ensureAudio(): Promise<void> {
   if (Tone.getContext().state !== 'running') {
     await Tone.start();
   }
-  if (!synth) {
-    // A short attack, a decaying sustain, and a falling harmonic series: a
-    // plucked string rather than a buzzing organ.
-    synth = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: 'custom', partials: [1, 0.55, 0.3, 0.16, 0.08, 0.04] },
-      envelope: { attack: 0.004, decay: 0.45, sustain: 0.12, release: 1.15 },
-      volume: -10,
-    }).toDestination();
+  const ctx = nativeContext();
+  if (ctx && ctx.state !== 'running') {
+    try {
+      await ctx.resume();
+    } catch {
+      /* gesture already consumed; playback will retry on the next tap */
+    }
   }
   if (!bassSynth) {
-    // Stronger 2nd and 3rd harmonics so B0 (30.87 Hz) and E1 (41.2 Hz) stay
-    // audible on laptop speakers. Volume stays conservative to avoid clipping.
+    // Fallback if the bass bank cannot decode. Stronger 2nd and 3rd harmonics
+    // keep B0 and E1 audible on laptop speakers.
     bassSynth = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: 'custom', partials: [1, 0.78, 0.5, 0.22, 0.1, 0.04] },
-      envelope: { attack: 0.008, decay: 0.72, sustain: 0.2, release: 1.35 },
+      oscillator: { type: 'custom', partials: [1, 0.82, 0.55, 0.28, 0.12, 0.05] },
+      envelope: { attack: 0.006, decay: 0.78, sustain: 0.18, release: 1.2 },
       volume: -8,
     }).toDestination();
   }
@@ -70,6 +115,13 @@ export async function ensureAudio(): Promise<void> {
       envelope: { ...METRONOME_CLICK.envelope },
       volume: METRONOME_CLICK.volume,
     }).toDestination();
+  }
+  const engine = ensureGuitarEngine();
+  if (engine) {
+    const banks: SampleBankId[] = playbackInstrument === 'bass' ? ['bass'] : [bankForTone()];
+    await preloadGuitarSamples({ context: ctx ?? undefined, baseUrl: guitarSampleBaseUrl(), banks });
+    engine.setTone(currentGuitarTone());
+    engine.setBank(playbackInstrument === 'bass' ? 'bass' : bankForTone());
   }
 }
 
@@ -98,6 +150,62 @@ function later(ms: number, fn: () => void): void {
   timers.push(id);
 }
 
+function nowSeconds(): number {
+  return audioCtx?.currentTime ?? Tone?.now() ?? 0;
+}
+
+function durationSeconds(duration: string | number, bpm = 120): number {
+  if (typeof duration === 'number' && Number.isFinite(duration)) return Math.max(0.04, duration);
+  const text = String(duration);
+  const match = text.match(/^(\d+)n$/);
+  if (match) {
+    const denom = Number(match[1]) || 4;
+    return (4 / denom) * (60 / bpm);
+  }
+  const asNumber = Number(text);
+  return Number.isFinite(asNumber) ? Math.max(0.04, asNumber) : 1;
+}
+
+function hzOf(note: string): number {
+  const midi = midiOf(note);
+  if (midi == null) return 0;
+  return 440 * 2 ** ((midi - 69) / 12);
+}
+
+function specFromName(note: string, duration: number, extra: Partial<GuitarNote> = {}): GuitarNote {
+  return {
+    hz: hzOf(note),
+    duration,
+    velocity: 104,
+    techniques: [],
+    color: 'pluck',
+    ...extra,
+  };
+}
+
+function playGuitarNote(note: GuitarNote, when = nowSeconds() + 0.01): void {
+  const engine = guitarEngine;
+  if (engine && playbackInstrument !== 'bass') {
+    engine.playNote(when, note);
+    return;
+  }
+  if (engine && playbackInstrument === 'bass' && engine.bank === 'bass') {
+    engine.playNote(when, note);
+    return;
+  }
+  const name = midiNameFromHz(note.hz || 0);
+  if (name) bassSynth?.triggerAttackRelease(name, note.duration || 0.3, Tone!.now() + 0.01);
+}
+
+function midiNameFromHz(hz: number): string | null {
+  if (!(hz > 0)) return null;
+  const midi = Math.round(69 + 12 * Math.log2(hz / 440));
+  const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const pc = ((midi % 12) + 12) % 12;
+  const octave = Math.floor(midi / 12) - 1;
+  return `${names[pc]}${octave}`;
+}
+
 /** One metronome click. The downbeat is the higher, brighter pitch. */
 export async function playMetronomeClick(accent: boolean): Promise<void> {
   await ensureAudio();
@@ -113,7 +221,7 @@ export function stopAll(): void {
   playbackEpoch++;
   timers.forEach(clearTimeout);
   timers = [];
-  synth?.releaseAll();
+  guitarEngine?.stopAll(nowSeconds());
   bassSynth?.releaseAll();
 }
 
@@ -127,21 +235,34 @@ function midiOfName(note: string): number {
   return (Number(match[3]) + 1) * 12 + pitch + accidental;
 }
 
-/** Delay between strings in a downstroke, inside the 22–30ms guitar range. */
-const STRUM_MS = 26;
-
-function strumNotes(notes: string[], duration: string | number, epoch: number): void {
+function strumNotes(notes: string[], duration: string | number, epoch: number, voices?: GuitarNote[]): void {
+  const seconds = durationSeconds(duration);
+  if (voices?.length) {
+    const human = humanizeGuitarNotes(
+      voices.map((voice, index) => ({ ...voice, time: 0, duration: seconds, string: voice.string || index + 1 })),
+      { bpm: 120 },
+    );
+    human.forEach((note) => {
+      later(Math.max(0, (note.time || 0) * 1000), () => {
+        if (epoch !== playbackEpoch) return;
+        playGuitarNote({ ...note, duration: seconds, chord: true, strum: note.strum || 'down' });
+      });
+    });
+    return;
+  }
   const ordered = [...notes].sort((a, b) => midiOfName(a) - midiOfName(b));
-  ordered.forEach((note, i) => {
-    later(i * STRUM_MS, () => {
+  const specs = ordered.map((note, index) => specFromName(note, seconds, { string: index + 1, chord: true }));
+  const human = humanizeGuitarNotes(specs.map((note) => ({ ...note, time: 0 })), { bpm: 120 });
+  human.forEach((note) => {
+    later(Math.max(0, (note.time || 0) * 1000), () => {
       if (epoch !== playbackEpoch) return;
-      activeSynth().triggerAttackRelease(note, duration, Tone!.now() + 0.01);
+      playGuitarNote({ ...note, duration: seconds, chord: true });
     });
   });
 }
 
 /** Play a chord as a low-to-high strum. Layers on top of anything already ringing — call stopAll first if you don't want that. */
-export async function playChord(notes: string[], duration = '1n'): Promise<void> {
+export async function playChord(notes: string[], duration: string | number = '1n'): Promise<void> {
   if (!notes.length) return;
   const epoch = playbackEpoch;
   await ensureAudio();
@@ -162,7 +283,7 @@ export async function playSequence(notes: string[], noteSeconds = 0.32): Promise
   notes.forEach((n, i) => {
     later(i * ms, () => {
       if (epoch !== playbackEpoch) return;
-      activeSynth().triggerAttackRelease(n, noteSeconds * 0.9, Tone!.now() + 0.01);
+      playGuitarNote(specFromName(n, noteSeconds * 0.9, { string: (i % 6) + 1 }));
     });
   });
 }
@@ -220,7 +341,7 @@ export async function playProgression(
       if (step?.beats?.length) {
         const note = step.beats[beat] ?? step.beats[step.beats.length - 1];
         if (note) {
-          activeSynth().triggerAttackRelease(note, beatsPerChord * (60 / bpm) * 0.9, Tone!.now() + 0.01);
+          playGuitarNote(specFromName(note, beatsPerChord * (60 / bpm) * 0.9, { string: 1 }));
         }
         if (beat === 0) onStep?.(chordIndex);
       } else if (beat === 0 && step) {
@@ -262,6 +383,8 @@ export interface TimedChord {
   notes: string[];
   /** Duration in quarter notes. */
   quarters: number;
+  /** Optional per-note technique data from the translator score. */
+  voices?: GuitarNote[];
 }
 
 export interface PlayTimedChordsOptions {
@@ -297,8 +420,14 @@ export async function playTimedChords(
       }
       const bpm = readBpm();
       const seconds = Math.max(0.05, event.quarters * (60 / bpm));
-      if (event.notes.length === 1) {
-        activeSynth().triggerAttackRelease(event.notes[0], seconds * 0.92, Tone!.now() + 0.01);
+      if (event.voices?.length) {
+        if (event.voices.length === 1) {
+          playGuitarNote({ ...event.voices[0], duration: seconds * 0.92 });
+        } else {
+          strumNotes(event.notes, seconds * 0.92, epoch, event.voices);
+        }
+      } else if (event.notes.length === 1) {
+        playGuitarNote(specFromName(event.notes[0], seconds * 0.92, { string: 3 }));
       } else if (event.notes.length > 1) {
         strumNotes(event.notes, seconds * 0.92, epoch);
       }

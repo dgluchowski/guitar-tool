@@ -3,6 +3,7 @@ import Fretboard, { type HighlightMap } from './Fretboard';
 import { notesForScale, voicePitchClasses } from '../utils/engine';
 import { colorForDegree } from '../utils/colors';
 import { playChord, playSequence, stopAll } from '../utils/audio';
+import ToneSelect from './ToneSelect';
 import { scaleUsesFlats, spellChordSymbol, spellPitchClass, type Instrument } from '../utils/notes';
 import { chordsInScale, positionOptionLabel, scalePositions, scaleToneMatchesChord } from '../utils/scalePositions';
 
@@ -112,6 +113,7 @@ export function ScaleView({ root, scaleType, tuning, instrument = 'guitar', left
         <button type="button" onClick={playScale} className="btn btn-primary">
           ▶ Play scale
         </button>
+        <ToneSelect hidden={instrument === 'bass'} />
         <div className="seg" role="group" aria-label="Fretboard marker text">
           {(
             [

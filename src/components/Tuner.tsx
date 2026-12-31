@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMicPitch } from '../hooks/useMicPitch';
 import { playChord, stopAll } from '../utils/audio';
+import ToneSelect from './ToneSelect';
 import { midiOf, noteToFrequency, spellPitchClass, tuningUsesFlats } from '../utils/notes';
 import { IN_TUNE_CENTS, METER_CENTS, needlePercent, pitchStatus } from '../utils/tunerReadout';
 
@@ -118,6 +119,7 @@ export function Tuner({ tuning }: Props) {
             ▶ Play {referenceNote}
           </button>
         )}
+        <ToneSelect />
       </div>
       {error && (
         <div role="alert" className="alert">
